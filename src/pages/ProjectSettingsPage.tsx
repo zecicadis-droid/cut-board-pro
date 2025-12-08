@@ -1,0 +1,257 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Save } from 'lucide-react';
+import { useProjects } from '@/hooks/useProjects';
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS } from '@/types';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
+
+export default function ProjectSettingsPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { getProject, updateProject } = useProjects();
+
+  const project = id ? getProject(id) : undefined;
+
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [settings, setSettings] = useState<ProjectSettings>(DEFAULT_PROJECT_SETTINGS);
+
+  useEffect(() => {
+    if (project) {
+      setName(project.name);
+      setDescription(project.description || '');
+      setSettings(project.settings);
+    }
+  }, [project]);
+
+  if (!project) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold mb-2">Projekt nije pronađen</h2>
+          <Button onClick={() => navigate('/')}>Nazad na listu</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const handleSave = () => {
+    if (!name.trim()) {
+      toast.error('Naziv projekta je obavezan');
+      return;
+    }
+
+    updateProject(project.id, {
+      name: name.trim(),
+      description: description.trim() || undefined,
+      settings,
+    });
+
+    toast.success('Postavke su spremljene');
+    navigate(`/project/${project.id}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-card border-b border-border px-4 py-3 safe-top">
+        <div className="max-w-2xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate(-1)}
+              className="rounded-xl"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <h1 className="font-semibold text-foreground">Postavke projekta</h1>
+          </div>
+
+          <Button onClick={handleSave} className="rounded-xl">
+            <Save className="w-4 h-4 mr-2" />
+            Spremi
+          </Button>
+        </div>
+      </header>
+
+      {/* Content */}
+      <main className="px-4 py-6 max-w-2xl mx-auto pb-8">
+        {/* Osnovne informacije */}
+        <section className="card-elevated p-4 mb-6">
+          <h2 className="font-semibold mb-4">Osnovne informacije</h2>
+
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="name" className="label-workshop">
+                Naziv projekta *
+              </Label>
+              <Input
+                id="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="input-workshop mt-1"
+                placeholder="npr. Kuhinja Marić"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="description" className="label-workshop">
+                Opis (opcionalno)
+              </Label>
+              <Textarea
+                id="description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="mt-1 min-h-[80px] text-base rounded-xl"
+                placeholder="Kratki opis projekta..."
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Postavke materijala */}
+        <section className="card-elevated p-4 mb-6">
+          <h2 className="font-semibold mb-4">Materijal i ploča</h2>
+
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="material" className="label-workshop">
+                Materijal
+              </Label>
+              <Input
+                id="material"
+                value={settings.material}
+                onChange={(e) =>
+                  setSettings((s) => ({ ...s, material: e.target.value }))
+                }
+                className="input-workshop mt-1"
+                placeholder="npr. Iverica 18mm Bijela"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="sheetLength" className="label-workshop">
+                  Dužina ploče (mm)
+                </Label>
+                <Input
+                  id="sheetLength"
+                  type="number"
+                  value={settings.sheetLength}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      sheetLength: parseInt(e.target.value) || 0,
+                    }))
+                  }
+                  className="input-workshop mt-1"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="sheetWidth" className="label-workshop">
+                  Širina ploče (mm)
+                </Label>
+                <Input
+                  id="sheetWidth"
+                  type="number"
+                  value={settings.sheetWidth}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      sheetWidth: parseInt(e.target.value) || 0,
+                    }))
+                  }
+                  className="input-workshop mt-1"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="sheetThickness" className="label-workshop">
+                  Debljina (mm)
+                </Label>
+                <Input
+                  id="sheetThickness"
+                  type="number"
+                  value={settings.sheetThickness}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      sheetThickness: parseInt(e.target.value) || 0,
+                    }))
+                  }
+                  className="input-workshop mt-1"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="kerfWidth" className="label-workshop">
+                  Kerf / Prorez pile (mm)
+                </Label>
+                <Input
+                  id="kerfWidth"
+                  type="number"
+                  step="0.5"
+                  value={settings.kerfWidth}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      kerfWidth: parseFloat(e.target.value) || 0,
+                    }))
+                  }
+                  className="input-workshop mt-1"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Brze postavke */}
+        <section className="card-elevated p-4">
+          <h2 className="font-semibold mb-4">Brze postavke</h2>
+          <p className="text-sm text-muted-foreground mb-4">
+            Odaberi unaprijed definirane dimenzije ploča
+          </p>
+
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { name: 'Iverica 18mm', length: 2800, width: 2070, thickness: 18 },
+              { name: 'MDF 18mm', length: 2800, width: 2070, thickness: 18 },
+              { name: 'Iverica 25mm', length: 2800, width: 2070, thickness: 25 },
+              { name: 'OSB 18mm', length: 2500, width: 1250, thickness: 18 },
+            ].map((preset) => (
+              <Button
+                key={preset.name}
+                variant="outline"
+                className="h-auto py-3 justify-start text-left"
+                onClick={() =>
+                  setSettings((s) => ({
+                    ...s,
+                    material: preset.name,
+                    sheetLength: preset.length,
+                    sheetWidth: preset.width,
+                    sheetThickness: preset.thickness,
+                  }))
+                }
+              >
+                <div>
+                  <div className="font-medium">{preset.name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {preset.length} x {preset.width} mm
+                  </div>
+                </div>
+              </Button>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

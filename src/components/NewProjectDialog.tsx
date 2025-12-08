@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useProjects } from '@/hooks/useProjects';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
+
+interface NewProjectDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) {
+  const navigate = useNavigate();
+  const { createProject } = useProjects();
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+
+  const handleCreate = () => {
+    if (!name.trim()) {
+      toast.error('Unesite naziv projekta');
+      return;
+    }
+
+    const project = createProject(name.trim(), description.trim() || undefined);
+    toast.success('Projekt je kreiran');
+    onOpenChange(false);
+    setName('');
+    setDescription('');
+    navigate(`/project/${project.id}`);
+  };
+
+  const handleClose = () => {
+    onOpenChange(false);
+    setName('');
+    setDescription('');
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-xl">Novi Projekt</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div>
+            <Label htmlFor="project-name" className="label-workshop">
+              Naziv projekta *
+            </Label>
+            <Input
+              id="project-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="input-workshop mt-1"
+              placeholder="npr. Kuhinja Marić"
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleCreate();
+              }}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="project-desc" className="label-workshop">
+              Opis (opcionalno)
+            </Label>
+            <Textarea
+              id="project-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="mt-1 min-h-[80px] text-base rounded-xl"
+              placeholder="Kratki opis projekta..."
+            />
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            className="flex-1 h-12 rounded-xl"
+            onClick={handleClose}
+          >
+            Odustani
+          </Button>
+          <Button
+            className="flex-1 h-12 rounded-xl bg-primary text-primary-foreground"
+            onClick={handleCreate}
+          >
+            Kreiraj
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
