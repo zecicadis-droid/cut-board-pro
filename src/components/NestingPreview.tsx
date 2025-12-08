@@ -1,0 +1,191 @@
+import { useMemo } from 'react';
+import { Project, NestingResult } from '@/types';
+import { calculateNesting } from '@/lib/nesting';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+
+interface NestingPreviewProps {
+  project: Project;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+// Boje za dijelove
+const COLORS = [
+  '#3B82F6', // blue
+  '#22C55E', // green
+  '#F97316', // orange
+  '#A855F7', // purple
+  '#EC4899', // pink
+  '#14B8A6', // teal
+  '#EAB308', // yellow
+  '#EF4444', // red
+];
+
+export function NestingPreview({ project, open, onOpenChange }: NestingPreviewProps) {
+  const nestingResult = useMemo<NestingResult>(() => {
+    return calculateNesting(project.parts, project.settings);
+  }, [project.parts, project.settings]);
+
+  const scale = 0.12; // Skaliranje za prikaz
+  const sheetWidth = project.settings.sheetLength * scale;
+  const sheetHeight = project.settings.sheetWidth * scale;
+
+  if (project.parts.length === 0) {
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="bottom" className="h-[60vh]">
+          <SheetHeader>
+            <SheetTitle>Nesting Preview</SheetTitle>
+          </SheetHeader>
+          <div className="flex items-center justify-center h-full">
+            <p className="text-muted-foreground">Dodaj dijelove za prikaz nesting-a</p>
+          </div>
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="h-[80vh] overflow-y-auto">
+        <SheetHeader className="mb-4">
+          <SheetTitle>Plan Rezanja (Nesting)</SheetTitle>
+        </SheetHeader>
+
+        {/* Statistika */}
+        <div className="grid grid-cols-3 gap-3 mb-6">
+          <div className="bg-primary/10 rounded-xl p-3 text-center">
+            <p className="text-2xl font-bold text-primary">{nestingResult.totalSheets}</p>
+            <p className="text-xs text-muted-foreground">Ploča potrebno</p>
+          </div>
+          <div className="bg-success/10 rounded-xl p-3 text-center">
+            <p className="text-2xl font-bold text-success">
+              {nestingResult.efficiency.toFixed(1)}%
+            </p>
+            <p className="text-xs text-muted-foreground">Iskorištenje</p>
+          </div>
+          <div className="bg-warning/10 rounded-xl p-3 text-center">
+            <p className="text-2xl font-bold text-warning">
+              {(nestingResult.totalWaste / 1000000).toFixed(2)} m²
+            </p>
+            <p className="text-xs text-muted-foreground">Otpad</p>
+          </div>
+        </div>
+
+        {/* Prikaz ploča */}
+        <div className="space-y-6">
+          {nestingResult.sheets.map((sheet, sheetIndex) => (
+            <div key={sheet.id} className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold">Ploča {sheetIndex + 1}</h3>
+                <span className="text-sm text-muted-foreground">
+                  Otpad: {sheet.wastePercentage.toFixed(1)}%
+                </span>
+              </div>
+
+              {/* SVG prikaz ploče */}
+              <div className="overflow-x-auto pb-2">
+                <svg
+                  width={sheetWidth + 20}
+                  height={sheetHeight + 20}
+                  className="border border-border rounded-lg bg-muted/30"
+                >
+                  {/* Pozadina ploče */}
+                  <rect
+                    x={10}
+                    y={10}
+                    width={sheetWidth}
+                    height={sheetHeight}
+                    fill="hsl(var(--muted))"
+                    stroke="hsl(var(--border))"
+                    strokeWidth={2}
+                  />
+
+                  {/* Dijelovi */}
+                  {sheet.pieces.map((piece, pieceIndex) => {
+                    const w = (piece.rotated ? piece.part.width : piece.part.length) * scale;
+                    const h = (piece.rotated ? piece.part.length : piece.part.width) * scale;
+                    const x = 10 + piece.x * scale;
+                    const y = 10 + piece.y * scale;
+                    const color = COLORS[pieceIndex % COLORS.length];
+
+                    return (
+                      <g key={`${piece.part.id}-${pieceIndex}`}>
+                        <rect
+                          x={x}
+                          y={y}
+                          width={w}
+                          height={h}
+                          fill={color}
+                          stroke="#000"
+                          strokeWidth={1}
+                          rx={2}
+                        />
+                        {/* Tekst ako ima mjesta */}
+                        {w > 30 && h > 15 && (
+                          <text
+                            x={x + w / 2}
+                            y={y + h / 2}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            fill="#fff"
+                            fontSize={Math.min(w / 8, 10)}
+                            fontWeight="500"
+                          >
+                            {piece.part.name.substring(0, 8)}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+
+              {/* Lista dijelova na ovoj ploči */}
+              <div className="flex flex-wrap gap-2">
+                {sheet.pieces.map((piece, pieceIndex) => (
+                  <div
+                    key={`${piece.part.id}-${pieceIndex}-label`}
+                    className="flex items-center gap-1.5 text-xs bg-muted px-2 py-1 rounded"
+                  >
+                    <div
+                      className="w-3 h-3 rounded"
+                      style={{ backgroundColor: COLORS[pieceIndex % COLORS.length] }}
+                    />
+                    <span className="font-medium">{piece.part.name}</span>
+                    <span className="text-muted-foreground">
+                      {piece.rotated ? piece.part.width : piece.part.length} x{' '}
+                      {piece.rotated ? piece.part.length : piece.part.width}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Legenda */}
+        <div className="mt-6 pt-4 border-t border-border">
+          <h4 className="font-semibold mb-3">Svi dijelovi</h4>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            {project.parts.map((part, index) => (
+              <div key={part.id} className="flex items-center gap-2">
+                <div
+                  className="w-4 h-4 rounded"
+                  style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                />
+                <span className="truncate">{part.name}</span>
+                <span className="text-muted-foreground ml-auto">x{part.quantity}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

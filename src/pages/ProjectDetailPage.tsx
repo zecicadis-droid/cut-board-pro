@@ -1,0 +1,360 @@
+import { useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Plus,
+  FileText,
+  Download,
+  Settings,
+  MoreVertical,
+  Trash2,
+  Copy,
+  Edit2,
+  Layers,
+} from 'lucide-react';
+import { useProjects } from '@/hooks/useProjects';
+import { calculateNesting } from '@/lib/nesting';
+import {
+  generatePartsPDF,
+  generateCutListPDF,
+  generateNestingPDF,
+  exportToCSV,
+} from '@/lib/pdf-generator';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { AddPartDialog } from '@/components/AddPartDialog';
+import { NestingPreview } from '@/components/NestingPreview';
+import { toast } from 'sonner';
+
+export default function ProjectDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { getProject, deletePart, duplicatePart } = useProjects();
+  const [showAddPart, setShowAddPart] = useState(false);
+  const [editingPartId, setEditingPartId] = useState<string | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [partToDelete, setPartToDelete] = useState<string | null>(null);
+  const [showNesting, setShowNesting] = useState(false);
+
+  const project = id ? getProject(id) : undefined;
+
+  if (!project) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold mb-2">Projekt nije pronađen</h2>
+          <Button onClick={() => navigate('/')}>Nazad na listu</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const totalParts = project.parts.reduce((sum, p) => sum + p.quantity, 0);
+
+  const handleDeletePart = () => {
+    if (partToDelete && id) {
+      deletePart(id, partToDelete);
+      setPartToDelete(null);
+      toast.success('Dio je obrisan');
+    }
+    setDeleteDialogOpen(false);
+  };
+
+  const handleDuplicatePart = (partId: string) => {
+    if (id) {
+      duplicatePart(id, partId);
+      toast.success('Dio je dupliciran');
+    }
+  };
+
+  const handleExportPDF = () => {
+    generatePartsPDF(project);
+    toast.success('PDF lista dijelova je preuzeta');
+  };
+
+  const handleExportCutList = () => {
+    generateCutListPDF(project);
+    toast.success('PDF cut-lista je preuzeta');
+  };
+
+  const handleExportNesting = () => {
+    const nestingResult = calculateNesting(project.parts, project.settings);
+    generateNestingPDF(project, nestingResult);
+    toast.success('PDF nesting plana je preuzet');
+  };
+
+  const handleExportCSV = () => {
+    exportToCSV(project);
+    toast.success('CSV je preuzet');
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-card border-b border-border px-4 py-3 safe-top">
+        <div className="max-w-2xl mx-auto">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => navigate('/')}
+                className="rounded-xl"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+              <div>
+                <h1 className="font-semibold text-foreground truncate max-w-[200px]">
+                  {project.name}
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                  {project.parts.length} vrsta • {totalParts} komada
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" className="rounded-xl">
+                    <Download className="w-5 h-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleExportPDF}>
+                    <FileText className="w-4 h-4 mr-2" />
+                    PDF Lista dijelova
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleExportCutList}>
+                    <FileText className="w-4 h-4 mr-2" />
+                    PDF Cut-lista
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleExportNesting}>
+                    <Layers className="w-4 h-4 mr-2" />
+                    PDF Nesting plan
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleExportCSV}>
+                    <Download className="w-4 h-4 mr-2" />
+                    Export CSV
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => navigate(`/project/${id}/settings`)}
+                className="rounded-xl"
+              >
+                <Settings className="w-5 h-5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Content */}
+      <main className="px-4 py-6 max-w-2xl mx-auto pb-32">
+        {/* Info kartica */}
+        <div className="card-elevated p-4 mb-6">
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <span className="text-muted-foreground">Materijal:</span>
+              <p className="font-medium">{project.settings.material}</p>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Dimenzije ploče:</span>
+              <p className="font-medium">
+                {project.settings.sheetLength} x {project.settings.sheetWidth} mm
+              </p>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Debljina:</span>
+              <p className="font-medium">{project.settings.sheetThickness} mm</p>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Kerf:</span>
+              <p className="font-medium">{project.settings.kerfWidth} mm</p>
+            </div>
+          </div>
+
+          <Button
+            variant="secondary"
+            className="w-full mt-4"
+            onClick={() => setShowNesting(true)}
+          >
+            <Layers className="w-4 h-4 mr-2" />
+            Prikaži Nesting
+          </Button>
+        </div>
+
+        {/* Lista dijelova */}
+        {project.parts.length === 0 ? (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 bg-muted rounded-2xl mx-auto mb-4 flex items-center justify-center">
+              <Plus className="w-8 h-8 text-muted-foreground" />
+            </div>
+            <h2 className="text-lg font-semibold mb-2">Nema dijelova</h2>
+            <p className="text-muted-foreground mb-4">
+              Dodaj prvi dio za ovaj projekt
+            </p>
+            <Button
+              onClick={() => setShowAddPart(true)}
+              className="btn-workshop bg-primary text-primary-foreground"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Dodaj Komad
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-semibold text-lg">Dijelovi ({project.parts.length})</h2>
+            </div>
+
+            {project.parts.map((part, index) => (
+              <div
+                key={part.id}
+                className="card-elevated p-4 list-item-enter"
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="w-6 h-6 bg-primary/10 text-primary rounded-md flex items-center justify-center text-xs font-semibold">
+                        {index + 1}
+                      </span>
+                      <h3 className="font-semibold text-foreground truncate">
+                        {part.name}
+                      </h3>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-sm">
+                      <div className="bg-muted rounded-lg p-2 text-center">
+                        <span className="text-xs text-muted-foreground block">Dužina</span>
+                        <span className="font-semibold">{part.length} mm</span>
+                      </div>
+                      <div className="bg-muted rounded-lg p-2 text-center">
+                        <span className="text-xs text-muted-foreground block">Širina</span>
+                        <span className="font-semibold">{part.width} mm</span>
+                      </div>
+                      <div className="bg-muted rounded-lg p-2 text-center">
+                        <span className="text-xs text-muted-foreground block">Kom</span>
+                        <span className="font-semibold">{part.quantity}</span>
+                      </div>
+                    </div>
+
+                    {part.notes && (
+                      <p className="text-xs text-muted-foreground mt-2 truncate">
+                        📝 {part.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="flex-shrink-0 ml-2">
+                        <MoreVertical className="w-5 h-5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() => setEditingPartId(part.id)}
+                      >
+                        <Edit2 className="w-4 h-4 mr-2" />
+                        Uredi
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleDuplicatePart(part.id)}
+                      >
+                        <Copy className="w-4 h-4 mr-2" />
+                        Dupliciraj
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive"
+                        onClick={() => {
+                          setPartToDelete(part.id);
+                          setDeleteDialogOpen(true);
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Obriši
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* FAB */}
+      <button
+        onClick={() => setShowAddPart(true)}
+        className="fab"
+        aria-label="Dodaj komad"
+      >
+        <Plus className="w-7 h-7" />
+      </button>
+
+      {/* Add/Edit Part Dialog */}
+      <AddPartDialog
+        projectId={id!}
+        open={showAddPart || !!editingPartId}
+        onOpenChange={(open) => {
+          if (!open) {
+            setShowAddPart(false);
+            setEditingPartId(null);
+          }
+        }}
+        editPartId={editingPartId}
+      />
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Obrisati dio?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ovaj dio će biti trajno obrisan iz projekta.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Odustani</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeletePart}
+              className="bg-destructive text-destructive-foreground"
+            >
+              Obriši
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Nesting Preview */}
+      <NestingPreview
+        project={project}
+        open={showNesting}
+        onOpenChange={setShowNesting}
+      />
+    </div>
+  );
+}
