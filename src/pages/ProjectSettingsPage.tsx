@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, ChevronRight } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
 import { ProjectSettings, DEFAULT_PROJECT_SETTINGS } from '@/types';
+import { MaterialSelect } from '@/components/MaterialSelect';
+import { getMaterialById, MaterialOption } from '@/lib/materials';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,6 +21,7 @@ export default function ProjectSettingsPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [settings, setSettings] = useState<ProjectSettings>(DEFAULT_PROJECT_SETTINGS);
+  const [showMaterialSelect, setShowMaterialSelect] = useState(false);
 
   useEffect(() => {
     if (project) {
@@ -53,6 +56,15 @@ export default function ProjectSettingsPage() {
 
     toast.success('Postavke su spremljene');
     navigate(`/project/${project.id}`);
+  };
+
+  const handleMaterialSelect = (material: MaterialOption) => {
+    setSettings((s) => ({
+      ...s,
+      material: material.id,
+      materialName: material.name,
+      sheetThickness: material.thickness[0] || s.sheetThickness,
+    }));
   };
 
   return (
@@ -114,26 +126,31 @@ export default function ProjectSettingsPage() {
           </div>
         </section>
 
-        {/* Postavke materijala */}
+        {/* Odabir materijala */}
         <section className="card-elevated p-4 mb-6">
-          <h2 className="font-semibold mb-4">Materijal i ploča</h2>
+          <h2 className="font-semibold mb-4">Materijal</h2>
+
+          <button
+            onClick={() => setShowMaterialSelect(true)}
+            className="w-full flex items-center justify-between p-4 rounded-xl border border-border hover:border-primary/50 hover:bg-muted/50 transition-all"
+          >
+            <div className="text-left">
+              <div className="font-semibold text-foreground">
+                {settings.materialName || getMaterialById(settings.material)?.name || settings.material}
+              </div>
+              <div className="text-sm text-muted-foreground mt-1">
+                Klikni za promjenu materijala
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-muted-foreground" />
+          </button>
+        </section>
+
+        {/* Postavke ploče */}
+        <section className="card-elevated p-4 mb-6">
+          <h2 className="font-semibold mb-4">Dimenzije ploče</h2>
 
           <div className="space-y-4">
-            <div>
-              <Label htmlFor="material" className="label-workshop">
-                Materijal
-              </Label>
-              <Input
-                id="material"
-                value={settings.material}
-                onChange={(e) =>
-                  setSettings((s) => ({ ...s, material: e.target.value }))
-                }
-                className="input-workshop mt-1"
-                placeholder="npr. Iverica 18mm Bijela"
-              />
-            </div>
-
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="sheetLength" className="label-workshop">
@@ -215,17 +232,17 @@ export default function ProjectSettingsPage() {
 
         {/* Brze postavke */}
         <section className="card-elevated p-4">
-          <h2 className="font-semibold mb-4">Brze postavke</h2>
+          <h2 className="font-semibold mb-4">Brze postavke dimenzija</h2>
           <p className="text-sm text-muted-foreground mb-4">
-            Odaberi unaprijed definirane dimenzije ploča
+            Uobičajene dimenzije ploča u BiH
           </p>
 
           <div className="grid grid-cols-2 gap-2">
             {[
-              { name: 'Iverica 18mm', length: 2800, width: 2070, thickness: 18 },
-              { name: 'MDF 18mm', length: 2800, width: 2070, thickness: 18 },
-              { name: 'Iverica 25mm', length: 2800, width: 2070, thickness: 25 },
-              { name: 'OSB 18mm', length: 2500, width: 1250, thickness: 18 },
+              { name: 'Standard 2800x2070', length: 2800, width: 2070 },
+              { name: 'Standard 2750x1830', length: 2750, width: 1830 },
+              { name: 'Kronošpan', length: 2800, width: 2070 },
+              { name: 'EGGER', length: 2800, width: 2070 },
             ].map((preset) => (
               <Button
                 key={preset.name}
@@ -234,10 +251,8 @@ export default function ProjectSettingsPage() {
                 onClick={() =>
                   setSettings((s) => ({
                     ...s,
-                    material: preset.name,
                     sheetLength: preset.length,
                     sheetWidth: preset.width,
-                    sheetThickness: preset.thickness,
                   }))
                 }
               >
@@ -252,6 +267,14 @@ export default function ProjectSettingsPage() {
           </div>
         </section>
       </main>
+
+      {/* Material Select Dialog */}
+      <MaterialSelect
+        open={showMaterialSelect}
+        onOpenChange={setShowMaterialSelect}
+        selectedMaterial={settings.material}
+        onSelect={handleMaterialSelect}
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useProjects } from '@/hooks/useProjects';
-import { Part, DEFAULT_EDGE_BANDING } from '@/types';
+import { Part, DEFAULT_EDGE_BANDING, EdgeBanding } from '@/types';
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 
 interface AddPartDialogProps {
@@ -35,6 +36,7 @@ export function AddPartDialog({
   const [thickness, setThickness] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [notes, setNotes] = useState('');
+  const [edgeBanding, setEdgeBanding] = useState<EdgeBanding>(DEFAULT_EDGE_BANDING);
 
   // Popuni formu ako uređujemo postojeći dio
   useEffect(() => {
@@ -47,6 +49,7 @@ export function AddPartDialog({
         setThickness(part.thickness.toString());
         setQuantity(part.quantity.toString());
         setNotes(part.notes || '');
+        setEdgeBanding(part.edgeBanding || DEFAULT_EDGE_BANDING);
       }
     } else {
       // Reset forme za novi dio
@@ -56,6 +59,7 @@ export function AddPartDialog({
       setThickness(project?.settings.sheetThickness.toString() || '18');
       setQuantity('1');
       setNotes('');
+      setEdgeBanding(DEFAULT_EDGE_BANDING);
     }
   }, [editPartId, project, open]);
 
@@ -71,12 +75,12 @@ export function AddPartDialog({
     const quantityNum = parseInt(quantity);
 
     if (isNaN(lengthNum) || lengthNum <= 0) {
-      toast.error('Unesite ispravnu dužinu');
+      toast.error('Unesite ispravnu mjeru (U smjeru goda)');
       return;
     }
 
     if (isNaN(widthNum) || widthNum <= 0) {
-      toast.error('Unesite ispravnu širinu');
+      toast.error('Unesite ispravnu mjeru (Kontra smjera goda)');
       return;
     }
 
@@ -92,7 +96,8 @@ export function AddPartDialog({
       thickness: thicknessNum || project?.settings.sheetThickness || 18,
       quantity: quantityNum,
       notes: notes.trim() || undefined,
-      edgeBanding: DEFAULT_EDGE_BANDING,
+      edgeBanding: edgeBanding,
+      material: project?.settings.material,
     };
 
     if (editPartId) {
@@ -135,11 +140,11 @@ export function AddPartDialog({
             />
           </div>
 
-          {/* Dimenzije */}
+          {/* Dimenzije - Smjer goda */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="part-length" className="label-workshop">
-                Dužina (mm) *
+                U smjeru goda (mm) *
               </Label>
               <Input
                 id="part-length"
@@ -154,7 +159,7 @@ export function AddPartDialog({
 
             <div>
               <Label htmlFor="part-width" className="label-workshop">
-                Širina (mm) *
+                Kontra smjera goda (mm) *
               </Label>
               <Input
                 id="part-width"
@@ -200,6 +205,47 @@ export function AddPartDialog({
             </div>
           </div>
 
+          {/* Kant */}
+          <div className="space-y-3">
+            <Label className="label-workshop text-base font-semibold">
+              Kant (ABS traka)
+            </Label>
+            <div className="grid grid-cols-1 gap-3 bg-muted/50 p-4 rounded-xl">
+              <div className="flex items-center space-x-3">
+                <Checkbox
+                  id="kant-usmjeru"
+                  checked={edgeBanding.uSmjeruGoda}
+                  onCheckedChange={(checked) =>
+                    setEdgeBanding((prev) => ({
+                      ...prev,
+                      uSmjeruGoda: checked === true,
+                    }))
+                  }
+                  className="h-6 w-6"
+                />
+                <Label htmlFor="kant-usmjeru" className="text-base cursor-pointer flex-1">
+                  U smjeru goda (dužina: {length || '0'} mm)
+                </Label>
+              </div>
+              <div className="flex items-center space-x-3">
+                <Checkbox
+                  id="kant-kontra"
+                  checked={edgeBanding.kontraSmjeraGoda}
+                  onCheckedChange={(checked) =>
+                    setEdgeBanding((prev) => ({
+                      ...prev,
+                      kontraSmjeraGoda: checked === true,
+                    }))
+                  }
+                  className="h-6 w-6"
+                />
+                <Label htmlFor="kant-kontra" className="text-base cursor-pointer flex-1">
+                  Kontra smjera goda (širina: {width || '0'} mm)
+                </Label>
+              </div>
+            </div>
+          </div>
+
           {/* Napomena */}
           <div>
             <Label htmlFor="part-notes" className="label-workshop">
@@ -210,7 +256,7 @@ export function AddPartDialog({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="mt-1 min-h-[60px] text-base rounded-xl"
-              placeholder="npr. Kantiranje sa 4 strane"
+              placeholder="npr. Specijalne upute"
             />
           </div>
         </div>

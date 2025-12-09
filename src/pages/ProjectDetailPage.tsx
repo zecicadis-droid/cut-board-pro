@@ -104,6 +104,14 @@ export default function ProjectDetailPage() {
     toast.success('CSV je preuzet');
   };
 
+  // Funkcija za prikaz kanta
+  const getKantDisplay = (part: typeof project.parts[0]) => {
+    const kantParts = [];
+    if (part.edgeBanding?.uSmjeruGoda) kantParts.push('↕');
+    if (part.edgeBanding?.kontraSmjeraGoda) kantParts.push('↔');
+    return kantParts.length > 0 ? kantParts.join(' ') : '-';
+  };
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -177,7 +185,7 @@ export default function ProjectDetailPage() {
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <span className="text-muted-foreground">Materijal:</span>
-              <p className="font-medium">{project.settings.material}</p>
+              <p className="font-medium">{project.settings.materialName || project.settings.material}</p>
             </div>
             <div>
               <span className="text-muted-foreground">Dimenzije ploče:</span>
@@ -226,7 +234,7 @@ export default function ProjectDetailPage() {
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-lg">Dijelovi ({project.parts.length})</h2>
+              <h2 className="font-semibold text-lg">Krojni Lista ({project.parts.length})</h2>
             </div>
 
             {project.parts.map((part, index) => (
@@ -245,18 +253,22 @@ export default function ProjectDetailPage() {
                       </h3>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-sm">
+                    <div className="grid grid-cols-4 gap-2 text-sm">
                       <div className="bg-muted rounded-lg p-2 text-center">
-                        <span className="text-xs text-muted-foreground block">Dužina</span>
-                        <span className="font-semibold">{part.length} mm</span>
+                        <span className="text-[10px] text-muted-foreground block leading-tight">U smjeru goda</span>
+                        <span className="font-semibold text-sm">{part.length}</span>
                       </div>
                       <div className="bg-muted rounded-lg p-2 text-center">
-                        <span className="text-xs text-muted-foreground block">Širina</span>
-                        <span className="font-semibold">{part.width} mm</span>
+                        <span className="text-[10px] text-muted-foreground block leading-tight">Kontra goda</span>
+                        <span className="font-semibold text-sm">{part.width}</span>
                       </div>
                       <div className="bg-muted rounded-lg p-2 text-center">
-                        <span className="text-xs text-muted-foreground block">Kom</span>
-                        <span className="font-semibold">{part.quantity}</span>
+                        <span className="text-[10px] text-muted-foreground block leading-tight">Kant</span>
+                        <span className="font-semibold text-sm">{getKantDisplay(part)}</span>
+                      </div>
+                      <div className="bg-muted rounded-lg p-2 text-center">
+                        <span className="text-[10px] text-muted-foreground block leading-tight">Kom</span>
+                        <span className="font-semibold text-sm">{part.quantity}</span>
                       </div>
                     </div>
 

@@ -1,19 +1,19 @@
 // Tipovi podataka za CutMaster aplikaciju
 
+export interface EdgeBanding {
+  uSmjeruGoda: boolean; // kant na dužoj strani (u smjeru goda)
+  kontraSmjeraGoda: boolean; // kant na kraćoj strani (kontra smjera goda)
+}
+
 export interface Part {
   id: string;
   name: string;
-  length: number; // mm
-  width: number; // mm
+  length: number; // mm - U smjeru goda
+  width: number; // mm - Kontra smjera goda
   thickness: number; // mm
   quantity: number;
   material?: string;
-  edgeBanding?: {
-    top: boolean;
-    bottom: boolean;
-    left: boolean;
-    right: boolean;
-  };
+  edgeBanding: EdgeBanding;
   notes?: string;
 }
 
@@ -34,7 +34,8 @@ export interface ProjectSettings {
   sheetLength: number; // dužina standardne ploče
   sheetWidth: number; // širina standardne ploče
   sheetThickness: number; // debljina ploče
-  material: string;
+  material: string; // ID materijala
+  materialName?: string; // Puni naziv materijala
 }
 
 export interface Folder {
@@ -69,12 +70,11 @@ export const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   sheetLength: 2800,
   sheetWidth: 2070,
   sheetThickness: 18,
-  material: 'Iverica 18mm',
+  material: 'bijela',
+  materialName: 'Bijela (W980)',
 };
 
-export const DEFAULT_EDGE_BANDING = {
-  top: false,
-  bottom: false,
-  left: false,
-  right: false,
+export const DEFAULT_EDGE_BANDING: EdgeBanding = {
+  uSmjeruGoda: false,
+  kontraSmjeraGoda: false,
 };
