@@ -31,28 +31,26 @@ function sortByArea(parts: Part[]): Part[] {
 function canFit(
   part: Part,
   rect: FreeRectangle,
-  kerf: number,
   rotated: boolean
 ): boolean {
   const partWidth = rotated ? part.width : part.length;
   const partHeight = rotated ? part.length : part.width;
-  return partWidth + kerf <= rect.width && partHeight + kerf <= rect.height;
+  return partWidth <= rect.width && partHeight <= rect.height;
 }
 
 // Guillotine rezanje - podijeli slobodni prostor nakon postavljanja komada
 function guillotineSplit(
   rect: FreeRectangle,
   pieceWidth: number,
-  pieceHeight: number,
-  kerf: number
+  pieceHeight: number
 ): FreeRectangle[] {
   const newRects: FreeRectangle[] = [];
   
   // Desni ostatak
-  const rightWidth = rect.width - pieceWidth - kerf;
+  const rightWidth = rect.width - pieceWidth;
   if (rightWidth > 50) { // minimalna korisna širina
     newRects.push({
-      x: rect.x + pieceWidth + kerf,
+      x: rect.x + pieceWidth,
       y: rect.y,
       width: rightWidth,
       height: rect.height,
@@ -60,11 +58,11 @@ function guillotineSplit(
   }
   
   // Donji ostatak (ispod komada, ne cijela širina)
-  const bottomHeight = rect.height - pieceHeight - kerf;
+  const bottomHeight = rect.height - pieceHeight;
   if (bottomHeight > 50) { // minimalna korisna visina
     newRects.push({
       x: rect.x,
-      y: rect.y + pieceHeight + kerf,
+      y: rect.y + pieceHeight,
       width: pieceWidth,
       height: bottomHeight,
     });
@@ -94,7 +92,7 @@ function nestOnSheet(
       const rect = freeRects[i];
       
       // Probaj normalno
-      if (canFit(part, rect, settings.kerfWidth, false)) {
+      if (canFit(part, rect, false)) {
         placed.push({
           part,
           x: rect.x,
@@ -106,8 +104,7 @@ function nestOnSheet(
         const newRects = guillotineSplit(
           rect,
           part.length,
-          part.width,
-          settings.kerfWidth
+          part.width
         );
         freeRects.splice(i, 1, ...newRects);
         wasPlaced = true;
@@ -115,7 +112,7 @@ function nestOnSheet(
       }
       
       // Probaj rotirano (90°)
-      if (canFit(part, rect, settings.kerfWidth, true)) {
+      if (canFit(part, rect, true)) {
         placed.push({
           part,
           x: rect.x,
@@ -126,8 +123,7 @@ function nestOnSheet(
         const newRects = guillotineSplit(
           rect,
           part.width,
-          part.length,
-          settings.kerfWidth
+          part.length
         );
         freeRects.splice(i, 1, ...newRects);
         wasPlaced = true;
@@ -211,16 +207,4 @@ export function calculateNesting(
     efficiency: totalSheetArea > 0 ? (totalUsedArea / totalSheetArea) * 100 : 0,
     totalWaste: totalSheetArea - totalUsedArea,
   };
-}
-
-// Generiraj listu rezova
-export function generateCutList(
-  parts: Part[],
-  kerf: number
-): { part: Part; cutLength: number; cutWidth: number }[] {
-  return parts.map((part) => ({
-    part,
-    cutLength: part.length + kerf, // dodaj kompenzaciju za pilu
-    cutWidth: part.width + kerf,
-  }));
 }

@@ -61,8 +61,8 @@ export default function ProjectSettingsPage() {
   const handleMaterialSelect = (material: MaterialOption) => {
     setSettings((s) => ({
       ...s,
-      material: material.id,
-      materialName: material.name,
+      defaultMaterial: material.id,
+      defaultMaterialName: material.name,
       sheetThickness: material.thickness[0] || s.sheetThickness,
     }));
   };
@@ -126,9 +126,9 @@ export default function ProjectSettingsPage() {
           </div>
         </section>
 
-        {/* Odabir materijala */}
+        {/* Default materijal */}
         <section className="card-elevated p-4 mb-6">
-          <h2 className="font-semibold mb-4">Materijal</h2>
+          <h2 className="font-semibold mb-4">Default Materijal</h2>
 
           <button
             onClick={() => setShowMaterialSelect(true)}
@@ -136,14 +136,33 @@ export default function ProjectSettingsPage() {
           >
             <div className="text-left">
               <div className="font-semibold text-foreground">
-                {settings.materialName || getMaterialById(settings.material)?.name || settings.material}
+                {settings.defaultMaterialName || getMaterialById(settings.defaultMaterial)?.name || settings.defaultMaterial}
               </div>
               <div className="text-sm text-muted-foreground mt-1">
-                Klikni za promjenu materijala
+                Klikni za promjenu default materijala
               </div>
             </div>
             <ChevronRight className="w-5 h-5 text-muted-foreground" />
           </button>
+
+          <div className="mt-4">
+            <Label htmlFor="defaultPrice" className="label-workshop">
+              Default cijena po ploči (KM)
+            </Label>
+            <Input
+              id="defaultPrice"
+              type="number"
+              value={settings.defaultPricePerSheet || ''}
+              onChange={(e) =>
+                setSettings((s) => ({
+                  ...s,
+                  defaultPricePerSheet: parseFloat(e.target.value) || 0,
+                }))
+              }
+              className="input-workshop mt-1"
+              placeholder="50"
+            />
+          </div>
         </section>
 
         {/* Postavke ploče */}
@@ -189,43 +208,22 @@ export default function ProjectSettingsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="sheetThickness" className="label-workshop">
-                  Debljina (mm)
-                </Label>
-                <Input
-                  id="sheetThickness"
-                  type="number"
-                  value={settings.sheetThickness}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sheetThickness: parseInt(e.target.value) || 0,
-                    }))
-                  }
-                  className="input-workshop mt-1"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="kerfWidth" className="label-workshop">
-                  Kerf / Prorez pile (mm)
-                </Label>
-                <Input
-                  id="kerfWidth"
-                  type="number"
-                  step="0.5"
-                  value={settings.kerfWidth}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      kerfWidth: parseFloat(e.target.value) || 0,
-                    }))
-                  }
-                  className="input-workshop mt-1"
-                />
-              </div>
+            <div>
+              <Label htmlFor="sheetThickness" className="label-workshop">
+                Debljina (mm)
+              </Label>
+              <Input
+                id="sheetThickness"
+                type="number"
+                value={settings.sheetThickness}
+                onChange={(e) =>
+                  setSettings((s) => ({
+                    ...s,
+                    sheetThickness: parseInt(e.target.value) || 0,
+                  }))
+                }
+                className="input-workshop mt-1"
+              />
             </div>
           </div>
         </section>
@@ -272,7 +270,7 @@ export default function ProjectSettingsPage() {
       <MaterialSelect
         open={showMaterialSelect}
         onOpenChange={setShowMaterialSelect}
-        selectedMaterial={settings.material}
+        selectedMaterial={settings.defaultMaterial}
         onSelect={handleMaterialSelect}
       />
     </div>

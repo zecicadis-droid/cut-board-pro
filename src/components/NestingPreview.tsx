@@ -12,6 +12,7 @@ interface NestingPreviewProps {
   project: Project;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  materialFilter?: string | null;
 }
 
 // Boje za dijelove
@@ -26,16 +27,24 @@ const COLORS = [
   '#EF4444', // red
 ];
 
-export function NestingPreview({ project, open, onOpenChange }: NestingPreviewProps) {
+export function NestingPreview({ project, open, onOpenChange, materialFilter }: NestingPreviewProps) {
+  const partsToNest = materialFilter 
+    ? project.parts.filter(p => p.material === materialFilter)
+    : project.parts;
+    
   const nestingResult = useMemo<NestingResult>(() => {
-    return calculateNesting(project.parts, project.settings);
-  }, [project.parts, project.settings]);
+    if (partsToNest.length === 0) return { sheets: [], totalSheets: 0, efficiency: 0, totalWaste: 0 };
+    const result = calculateNesting(partsToNest, project.settings);
+    const pricePerSheet = partsToNest[0]?.pricePerSheet || project.settings.defaultPricePerSheet || 50;
+    result.totalPrice = result.totalSheets * pricePerSheet;
+    return result;
+  }, [partsToNest, project.settings]);
 
   const scale = 0.12; // Skaliranje za prikaz
   const sheetWidth = project.settings.sheetLength * scale;
   const sheetHeight = project.settings.sheetWidth * scale;
 
-  if (project.parts.length === 0) {
+  if (partsToNest.length === 0) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="bottom" className="h-[60vh]">
