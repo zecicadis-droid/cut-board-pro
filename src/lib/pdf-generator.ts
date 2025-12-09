@@ -14,13 +14,21 @@ function formatDate(date: string): string {
   });
 }
 
+// Pomoćna funkcija za prikaz kanta
+function getKantText(part: Part): string {
+  const kantParts = [];
+  if (part.edgeBanding?.uSmjeruGoda) kantParts.push('U smjeru');
+  if (part.edgeBanding?.kontraSmjeraGoda) kantParts.push('Kontra');
+  return kantParts.length > 0 ? kantParts.join(', ') : '-';
+}
+
 // Generiraj PDF sa listom dijelova
 export function generatePartsPDF(project: Project): void {
   const doc = new jsPDF();
   
   // Naslov
   doc.setFontSize(20);
-  doc.text('CutMaster - Lista Dijelova', 14, 20);
+  doc.text('CutMaster - Krojna Lista', 14, 20);
   
   // Info o projektu
   doc.setFontSize(12);
@@ -32,7 +40,7 @@ export function generatePartsPDF(project: Project): void {
   
   // Postavke
   doc.setFontSize(10);
-  doc.text(`Materijal: ${project.settings.material}`, 14, 58);
+  doc.text(`Materijal: ${project.settings.materialName || project.settings.material}`, 14, 58);
   doc.text(`Dimenzije ploče: ${project.settings.sheetLength} x ${project.settings.sheetWidth} mm`, 14, 64);
   doc.text(`Debljina: ${project.settings.sheetThickness} mm | Kerf: ${project.settings.kerfWidth} mm`, 14, 70);
   
@@ -40,19 +48,19 @@ export function generatePartsPDF(project: Project): void {
   const tableData = project.parts.map((part, index) => [
     (index + 1).toString(),
     part.name,
-    `${part.length} mm`,
-    `${part.width} mm`,
-    `${part.thickness} mm`,
+    `${part.length}`,
+    `${part.width}`,
+    getKantText(part),
     part.quantity.toString(),
     part.notes || '-',
   ]);
   
   autoTable(doc, {
     startY: 80,
-    head: [['#', 'Naziv', 'Dužina', 'Širina', 'Debljina', 'Kom', 'Napomena']],
+    head: [['#', 'Naziv', 'U smjeru goda', 'Kontra goda', 'Kant', 'Kom', 'Napomena']],
     body: tableData,
     styles: {
-      fontSize: 10,
+      fontSize: 9,
       cellPadding: 3,
     },
     headStyles: {
@@ -62,6 +70,14 @@ export function generatePartsPDF(project: Project): void {
     },
     alternateRowStyles: {
       fillColor: [245, 247, 250],
+    },
+    columnStyles: {
+      0: { cellWidth: 10 },
+      1: { cellWidth: 40 },
+      2: { cellWidth: 25, halign: 'center' },
+      3: { cellWidth: 25, halign: 'center' },
+      4: { cellWidth: 30, halign: 'center' },
+      5: { cellWidth: 15, halign: 'center' },
     },
   });
   
@@ -79,7 +95,7 @@ export function generatePartsPDF(project: Project): void {
   doc.text('Generirano pomoću CutMaster aplikacije', 14, pageHeight - 10);
   
   // Spremi
-  doc.save(`${project.name.replace(/\s+/g, '_')}_lista.pdf`);
+  doc.save(`${project.name.replace(/\s+/g, '_')}_krojna_lista.pdf`);
 }
 
 // Generiraj PDF sa cut-listom (sa kerf kompenzacijom)
@@ -107,10 +123,11 @@ export function generateCutListPDF(project: Project): void {
     for (let i = 0; i < part.quantity; i++) {
       rows.push([
         part.name + (part.quantity > 1 ? ` (${i + 1}/${part.quantity})` : ''),
-        `${part.length} mm`,
-        `${part.width} mm`,
-        `${part.length + kerf} mm`,
-        `${part.width + kerf} mm`,
+        `${part.length}`,
+        `${part.width}`,
+        `${part.length + kerf}`,
+        `${part.width + kerf}`,
+        getKantText(part),
       ]);
     }
     return rows;
@@ -118,7 +135,7 @@ export function generateCutListPDF(project: Project): void {
   
   autoTable(doc, {
     startY: 58,
-    head: [['Naziv', 'Čista D.', 'Čista Š.', 'Rez D.', 'Rez Š.']],
+    head: [['Naziv', 'U smjeru', 'Kontra', 'Rez U smj.', 'Rez Kontra', 'Kant']],
     body: tableData,
     styles: {
       fontSize: 9,
@@ -130,11 +147,12 @@ export function generateCutListPDF(project: Project): void {
       fontStyle: 'bold',
     },
     columnStyles: {
-      0: { cellWidth: 60 },
+      0: { cellWidth: 50 },
       1: { halign: 'center' },
       2: { halign: 'center' },
       3: { halign: 'center', fillColor: [254, 249, 195] },
       4: { halign: 'center', fillColor: [254, 249, 195] },
+      5: { halign: 'center' },
     },
   });
   
@@ -237,12 +255,13 @@ export function generateNestingPDF(
     (index + 1).toString(),
     part.name,
     `${part.length} x ${part.width} mm`,
+    getKantText(part),
     part.quantity.toString(),
   ]);
   
   autoTable(doc, {
     startY: 28,
-    head: [['#', 'Naziv', 'Dimenzije', 'Količina']],
+    head: [['#', 'Naziv', 'Dimenzije', 'Kant', 'Količina']],
     body: legendData,
     styles: { fontSize: 10 },
     headStyles: { fillColor: [59, 130, 246] },
@@ -253,7 +272,7 @@ export function generateNestingPDF(
 
 // Export CSV
 export function exportToCSV(project: Project): void {
-  const headers = ['Naziv', 'Dužina (mm)', 'Širina (mm)', 'Debljina (mm)', 'Količina', 'Materijal', 'Napomena'];
+  const headers = ['Naziv', 'U smjeru goda (mm)', 'Kontra smjera goda (mm)', 'Debljina (mm)', 'Količina', 'Kant U smjeru', 'Kant Kontra', 'Materijal', 'Napomena'];
   
   const rows = project.parts.map((part) => [
     part.name,
@@ -261,7 +280,9 @@ export function exportToCSV(project: Project): void {
     part.width,
     part.thickness,
     part.quantity,
-    part.material || project.settings.material,
+    part.edgeBanding?.uSmjeruGoda ? 'DA' : 'NE',
+    part.edgeBanding?.kontraSmjeraGoda ? 'DA' : 'NE',
+    part.material || project.settings.materialName || project.settings.material,
     part.notes || '',
   ]);
   
