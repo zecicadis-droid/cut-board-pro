@@ -1,8 +1,8 @@
 // Tipovi podataka za CutMaster aplikaciju
 
 export interface EdgeBanding {
-  uSmjeruGoda: boolean; // kant na dužoj strani (u smjeru goda)
-  kontraSmjeraGoda: boolean; // kant na kraćoj strani (kontra smjera goda)
+  uSmjeruGoda: 0 | 1 | 2; // 0 = bez kanta, 1 = jedna strana, 2 = obje strane
+  kontraSmjeraGoda: 0 | 1 | 2; // 0 = bez kanta, 1 = jedna strana, 2 = obje strane
 }
 
 export interface Part {
@@ -12,9 +12,11 @@ export interface Part {
   width: number; // mm - Kontra smjera goda
   thickness: number; // mm
   quantity: number;
-  material?: string;
+  material: string; // ID materijala - obavezno polje
+  materialName?: string; // Puni naziv materijala
   edgeBanding: EdgeBanding;
   notes?: string;
+  pricePerSheet?: number; // Cijena po ploči (KM)
 }
 
 export interface Project {
@@ -30,12 +32,12 @@ export interface Project {
 }
 
 export interface ProjectSettings {
-  kerfWidth: number; // širina proreza pile u mm (default 3-4mm)
   sheetLength: number; // dužina standardne ploče
   sheetWidth: number; // širina standardne ploče
   sheetThickness: number; // debljina ploče
-  material: string; // ID materijala
-  materialName?: string; // Puni naziv materijala
+  defaultMaterial: string; // Default ID materijala
+  defaultMaterialName?: string; // Default puni naziv materijala
+  defaultPricePerSheet?: number; // Default cijena po ploči
 }
 
 export interface Folder {
@@ -62,19 +64,20 @@ export interface NestingResult {
   totalSheets: number;
   efficiency: number;
   totalWaste: number;
+  totalPrice?: number; // Ukupna cijena
 }
 
 // Default vrijednosti
 export const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
-  kerfWidth: 3,
   sheetLength: 2800,
   sheetWidth: 2070,
   sheetThickness: 18,
-  material: 'bijela',
-  materialName: 'Bijela (W980)',
+  defaultMaterial: 'bijela',
+  defaultMaterialName: 'Bijela (W980)',
+  defaultPricePerSheet: 50,
 };
 
 export const DEFAULT_EDGE_BANDING: EdgeBanding = {
-  uSmjeruGoda: false,
-  kontraSmjeraGoda: false,
+  uSmjeruGoda: 0,
+  kontraSmjeraGoda: 0,
 };

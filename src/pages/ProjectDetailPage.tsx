@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -16,7 +16,6 @@ import { useProjects } from '@/hooks/useProjects';
 import { calculateNesting } from '@/lib/nesting';
 import {
   generatePartsPDF,
-  generateCutListPDF,
   generateNestingPDF,
   exportToCSV,
 } from '@/lib/pdf-generator';
@@ -51,8 +50,33 @@ export default function ProjectDetailPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [partToDelete, setPartToDelete] = useState<string | null>(null);
   const [showNesting, setShowNesting] = useState(false);
+  const [selectedMaterialForNesting, setSelectedMaterialForNesting] = useState<string | null>(null);
 
   const project = id ? getProject(id) : undefined;
+
+  // Grupiraj dijelove po materijalu
+  const materialGroups = useMemo(() => {
+    if (!project) return {};
+    const groups: Record<string, typeof project.parts> = {};
+    project.parts.forEach((part) => {
+      const key = part.material || 'nepoznato';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(part);
+    });
+    return groups;
+  }, [project]);
+
+  // Izračunaj ukupnu cijenu
+  const totalPrice = useMemo(() => {
+    if (!project) return 0;
+    let price = 0;
+    Object.entries(materialGroups).forEach(([materialId, parts]) => {
+      const nestingResult = calculateNesting(parts, project.settings);
+      const pricePerSheet = parts[0]?.pricePerSheet || project.settings.defaultPricePerSheet || 50;
+      price += nestingResult.totalSheets * pricePerSheet;
+    });
+    return price;
+  }, [project, materialGroups]);
 
   if (!project) {
     return (
@@ -88,15 +112,23 @@ export default function ProjectDetailPage() {
     toast.success('PDF lista dijelova je preuzeta');
   };
 
-  const handleExportCutList = () => {
-    generateCutListPDF(project);
-    toast.success('PDF cut-lista je preuzeta');
-  };
+  const handleExportNesting = (materialId?: string) => {
+    const partsToNest = materialId 
+      ? project.parts.filter(p => p.material === materialId)
+      : project.parts;
+    
+    if (partsToNest.length === 0) {
+      toast.error('Nema dijelova za nesting');
+      return;
+    }
 
-  const handleExportNesting = () => {
-    const nestingResult = calculateNesting(project.parts, project.settings);
-    generateNestingPDF(project, nestingResult);
-    toast.success('PDF nesting plana je preuzet');
+    const nestingResult = calculateNesting(partsToNest, project.settings);
+    const materialName = materialId 
+      ? partsToNest[0]?.materialName || materialId
+      : 'Svi materijali';
+    
+    generateNestingPDF(project, nestingResult, materialName);
+    toast.success(`PDF nesting plana za ${materialName} je preuzet`);
   };
 
   const handleExportCSV = () => {
@@ -106,11 +138,17 @@ export default function ProjectDetailPage() {
 
   // Funkcija za prikaz kanta
   const getKantDisplay = (part: typeof project.parts[0]) => {
-    const kantParts = [];
-    if (part.edgeBanding?.uSmjeruGoda) kantParts.push('↕');
-    if (part.edgeBanding?.kontraSmjeraGoda) kantParts.push('↔');
-    return kantParts.length > 0 ? kantParts.join(' ') : '-';
+    const uSmjeru = part.edgeBanding?.uSmjeruGoda || 0;
+    const kontra = part.edgeBanding?.kontraSmjeraGoda || 0;
+    
+    const parts = [];
+    if (uSmjeru > 0) parts.push(`↕${uSmjeru}X`);
+    if (kontra > 0) parts.push(`↔${kontra}X`);
+    
+    return parts.length > 0 ? parts.join(' ') : '-';
   };
+
+  const uniqueMaterials = Object.keys(materialGroups);
 
   return (
     <div className="min-h-screen bg-background">
@@ -149,14 +187,16 @@ export default function ProjectDetailPage() {
                     <FileText className="w-4 h-4 mr-2" />
                     PDF Lista dijelova
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleExportCutList}>
-                    <FileText className="w-4 h-4 mr-2" />
-                    PDF Cut-lista
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleExportNesting}>
-                    <Layers className="w-4 h-4 mr-2" />
-                    PDF Nesting plan
-                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {uniqueMaterials.map((materialId) => (
+                    <DropdownMenuItem 
+                      key={materialId}
+                      onClick={() => handleExportNesting(materialId)}
+                    >
+                      <Layers className="w-4 h-4 mr-2" />
+                      Nesting: {materialGroups[materialId][0]?.materialName || materialId}
+                    </DropdownMenuItem>
+                  ))}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleExportCSV}>
                     <Download className="w-4 h-4 mr-2" />
@@ -184,10 +224,6 @@ export default function ProjectDetailPage() {
         <div className="card-elevated p-4 mb-6">
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <span className="text-muted-foreground">Materijal:</span>
-              <p className="font-medium">{project.settings.materialName || project.settings.material}</p>
-            </div>
-            <div>
               <span className="text-muted-foreground">Dimenzije ploče:</span>
               <p className="font-medium">
                 {project.settings.sheetLength} x {project.settings.sheetWidth} mm
@@ -198,22 +234,35 @@ export default function ProjectDetailPage() {
               <p className="font-medium">{project.settings.sheetThickness} mm</p>
             </div>
             <div>
-              <span className="text-muted-foreground">Kerf:</span>
-              <p className="font-medium">{project.settings.kerfWidth} mm</p>
+              <span className="text-muted-foreground">Materijala:</span>
+              <p className="font-medium">{uniqueMaterials.length} vrsta</p>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Ukupna cijena:</span>
+              <p className="font-bold text-primary">{totalPrice.toFixed(2)} KM</p>
             </div>
           </div>
 
-          <Button
-            variant="secondary"
-            className="w-full mt-4"
-            onClick={() => setShowNesting(true)}
-          >
-            <Layers className="w-4 h-4 mr-2" />
-            Prikaži Nesting
-          </Button>
+          <div className="flex gap-2 mt-4">
+            {uniqueMaterials.map((materialId) => (
+              <Button
+                key={materialId}
+                variant="secondary"
+                size="sm"
+                className="flex-1"
+                onClick={() => {
+                  setSelectedMaterialForNesting(materialId);
+                  setShowNesting(true);
+                }}
+              >
+                <Layers className="w-4 h-4 mr-1" />
+                {materialGroups[materialId][0]?.materialName?.split(' ')[0] || materialId}
+              </Button>
+            ))}
+          </div>
         </div>
 
-        {/* Lista dijelova */}
+        {/* Lista dijelova - grupirano po materijalu */}
         {project.parts.length === 0 ? (
           <div className="text-center py-12">
             <div className="w-16 h-16 bg-muted rounded-2xl mx-auto mb-4 flex items-center justify-center">
@@ -232,85 +281,96 @@ export default function ProjectDetailPage() {
             </Button>
           </div>
         ) : (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-lg">Krojni Lista ({project.parts.length})</h2>
-            </div>
+          <div className="space-y-6">
+            {Object.entries(materialGroups).map(([materialId, parts]) => (
+              <div key={materialId}>
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="font-semibold text-base bg-primary/10 text-primary px-3 py-1 rounded-lg">
+                    {parts[0]?.materialName || materialId}
+                  </h2>
+                  <span className="text-sm text-muted-foreground">
+                    {parts.length} vrsta • {parts.reduce((s, p) => s + p.quantity, 0)} kom
+                  </span>
+                </div>
 
-            {project.parts.map((part, index) => (
-              <div
-                key={part.id}
-                className="card-elevated p-4 list-item-enter"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="w-6 h-6 bg-primary/10 text-primary rounded-md flex items-center justify-center text-xs font-semibold">
-                        {index + 1}
-                      </span>
-                      <h3 className="font-semibold text-foreground truncate">
-                        {part.name}
-                      </h3>
+                <div className="space-y-3">
+                  {parts.map((part, index) => (
+                    <div
+                      key={part.id}
+                      className="card-elevated p-4 list-item-enter"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="w-6 h-6 bg-primary/10 text-primary rounded-md flex items-center justify-center text-xs font-semibold">
+                              {index + 1}
+                            </span>
+                            <h3 className="font-semibold text-foreground truncate">
+                              {part.name || part.materialName || materialId}
+                            </h3>
+                          </div>
+
+                          <div className="grid grid-cols-4 gap-2 text-sm">
+                            <div className="bg-muted rounded-lg p-2 text-center">
+                              <span className="text-[10px] text-muted-foreground block leading-tight">U smjeru goda</span>
+                              <span className="font-semibold text-sm">{part.length}</span>
+                            </div>
+                            <div className="bg-muted rounded-lg p-2 text-center">
+                              <span className="text-[10px] text-muted-foreground block leading-tight">Kontra goda</span>
+                              <span className="font-semibold text-sm">{part.width}</span>
+                            </div>
+                            <div className="bg-muted rounded-lg p-2 text-center">
+                              <span className="text-[10px] text-muted-foreground block leading-tight">Kant</span>
+                              <span className="font-semibold text-sm">{getKantDisplay(part)}</span>
+                            </div>
+                            <div className="bg-muted rounded-lg p-2 text-center">
+                              <span className="text-[10px] text-muted-foreground block leading-tight">Kom</span>
+                              <span className="font-semibold text-sm">{part.quantity}</span>
+                            </div>
+                          </div>
+
+                          {part.notes && (
+                            <p className="text-xs text-muted-foreground mt-2 truncate">
+                              📝 {part.notes}
+                            </p>
+                          )}
+                        </div>
+
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="flex-shrink-0 ml-2">
+                              <MoreVertical className="w-5 h-5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={() => setEditingPartId(part.id)}
+                            >
+                              <Edit2 className="w-4 h-4 mr-2" />
+                              Uredi
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleDuplicatePart(part.id)}
+                            >
+                              <Copy className="w-4 h-4 mr-2" />
+                              Dupliciraj
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onClick={() => {
+                                setPartToDelete(part.id);
+                                setDeleteDialogOpen(true);
+                              }}
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Obriši
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div>
-
-                    <div className="grid grid-cols-4 gap-2 text-sm">
-                      <div className="bg-muted rounded-lg p-2 text-center">
-                        <span className="text-[10px] text-muted-foreground block leading-tight">U smjeru goda</span>
-                        <span className="font-semibold text-sm">{part.length}</span>
-                      </div>
-                      <div className="bg-muted rounded-lg p-2 text-center">
-                        <span className="text-[10px] text-muted-foreground block leading-tight">Kontra goda</span>
-                        <span className="font-semibold text-sm">{part.width}</span>
-                      </div>
-                      <div className="bg-muted rounded-lg p-2 text-center">
-                        <span className="text-[10px] text-muted-foreground block leading-tight">Kant</span>
-                        <span className="font-semibold text-sm">{getKantDisplay(part)}</span>
-                      </div>
-                      <div className="bg-muted rounded-lg p-2 text-center">
-                        <span className="text-[10px] text-muted-foreground block leading-tight">Kom</span>
-                        <span className="font-semibold text-sm">{part.quantity}</span>
-                      </div>
-                    </div>
-
-                    {part.notes && (
-                      <p className="text-xs text-muted-foreground mt-2 truncate">
-                        📝 {part.notes}
-                      </p>
-                    )}
-                  </div>
-
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="flex-shrink-0 ml-2">
-                        <MoreVertical className="w-5 h-5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => setEditingPartId(part.id)}
-                      >
-                        <Edit2 className="w-4 h-4 mr-2" />
-                        Uredi
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => handleDuplicatePart(part.id)}
-                      >
-                        <Copy className="w-4 h-4 mr-2" />
-                        Dupliciraj
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => {
-                          setPartToDelete(part.id);
-                          setDeleteDialogOpen(true);
-                        }}
-                      >
-                        <Trash2 className="w-4 h-4 mr-2" />
-                        Obriši
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  ))}
                 </div>
               </div>
             ))}
@@ -366,6 +426,7 @@ export default function ProjectDetailPage() {
         project={project}
         open={showNesting}
         onOpenChange={setShowNesting}
+        materialFilter={selectedMaterialForNesting}
       />
     </div>
   );
