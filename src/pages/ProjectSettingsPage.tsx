@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Save, ChevronRight, DollarSign } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
 import { ProjectSettings, DEFAULT_PROJECT_SETTINGS } from '@/types';
 import { MaterialSelect } from '@/components/MaterialSelect';
@@ -22,6 +22,18 @@ export default function ProjectSettingsPage() {
   const [description, setDescription] = useState('');
   const [settings, setSettings] = useState<ProjectSettings>(DEFAULT_PROJECT_SETTINGS);
   const [showMaterialSelect, setShowMaterialSelect] = useState(false);
+
+  // Pronađi sve jedinstvene materijale u projektu
+  const usedMaterials = useMemo(() => {
+    if (!project) return [];
+    const materialSet = new Map<string, string>();
+    project.parts.forEach((part) => {
+      if (!materialSet.has(part.material)) {
+        materialSet.set(part.material, part.materialName || part.material);
+      }
+    });
+    return Array.from(materialSet.entries()).map(([id, name]) => ({ id, name }));
+  }, [project]);
 
   useEffect(() => {
     if (project) {
@@ -64,6 +76,16 @@ export default function ProjectSettingsPage() {
       defaultMaterial: material.id,
       defaultMaterialName: material.name,
       sheetThickness: material.thickness[0] || s.sheetThickness,
+    }));
+  };
+
+  const handleMaterialPriceChange = (materialId: string, price: number) => {
+    setSettings((s) => ({
+      ...s,
+      materialPrices: {
+        ...s.materialPrices,
+        [materialId]: price,
+      },
     }));
   };
 
@@ -162,6 +184,74 @@ export default function ProjectSettingsPage() {
               className="input-workshop mt-1"
               placeholder="50"
             />
+          </div>
+        </section>
+
+        {/* Cijene materijala */}
+        {usedMaterials.length > 0 && (
+          <section className="card-elevated p-4 mb-6">
+            <div className="flex items-center gap-2 mb-4">
+              <DollarSign className="w-5 h-5 text-primary" />
+              <h2 className="font-semibold">Cijene materijala</h2>
+            </div>
+            <p className="text-sm text-muted-foreground mb-4">
+              Postavi cijenu po ploči za svaki korišteni materijal
+            </p>
+
+            <div className="space-y-3">
+              {usedMaterials.map((material) => (
+                <div key={material.id} className="flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <Label className="label-workshop truncate block">
+                      {material.name}
+                    </Label>
+                  </div>
+                  <div className="w-28">
+                    <Input
+                      type="number"
+                      value={settings.materialPrices?.[material.id] || settings.defaultPricePerSheet || ''}
+                      onChange={(e) =>
+                        handleMaterialPriceChange(material.id, parseFloat(e.target.value) || 0)
+                      }
+                      className="input-workshop text-right"
+                      placeholder="KM"
+                    />
+                  </div>
+                  <span className="text-sm text-muted-foreground">KM</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Cijena kant trake */}
+        <section className="card-elevated p-4 mb-6">
+          <div className="flex items-center gap-2 mb-4">
+            <DollarSign className="w-5 h-5 text-accent" />
+            <h2 className="font-semibold">Cijena kant trake</h2>
+          </div>
+
+          <div>
+            <Label htmlFor="edgeBandingPrice" className="label-workshop">
+              Cijena po dužnom metru (KM)
+            </Label>
+            <Input
+              id="edgeBandingPrice"
+              type="number"
+              step="0.01"
+              value={settings.edgeBandingPricePerMeter || ''}
+              onChange={(e) =>
+                setSettings((s) => ({
+                  ...s,
+                  edgeBandingPricePerMeter: parseFloat(e.target.value) || 0,
+                }))
+              }
+              className="input-workshop mt-1"
+              placeholder="0.50"
+            />
+            <p className="text-xs text-muted-foreground mt-2">
+              ABS traka - uobičajena cijena: 0.30 - 1.00 KM/m
+            </p>
           </div>
         </section>
 

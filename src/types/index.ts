@@ -38,6 +38,8 @@ export interface ProjectSettings {
   defaultMaterial: string; // Default ID materijala
   defaultMaterialName?: string; // Default puni naziv materijala
   defaultPricePerSheet?: number; // Default cijena po ploči
+  edgeBandingPricePerMeter?: number; // Cijena kant trake po dužnom metru (KM)
+  materialPrices?: Record<string, number>; // Cijena po ploči za svaki materijal
 }
 
 export interface Folder {
@@ -64,7 +66,15 @@ export interface NestingResult {
   totalSheets: number;
   efficiency: number;
   totalWaste: number;
-  totalPrice?: number; // Ukupna cijena
+  totalPrice?: number; // Ukupna cijena ploča
+}
+
+export interface PriceCalculation {
+  materialPrices: Record<string, { sheets: number; pricePerSheet: number; total: number; name: string }>;
+  totalMaterialPrice: number;
+  edgeBandingLength: number; // u mm
+  edgeBandingPrice: number;
+  totalPrice: number;
 }
 
 // Default vrijednosti
@@ -75,6 +85,8 @@ export const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   defaultMaterial: 'bijela',
   defaultMaterialName: 'Bijela (W980)',
   defaultPricePerSheet: 50,
+  edgeBandingPricePerMeter: 0.50, // 0.50 KM po dužnom metru
+  materialPrices: {},
 };
 
 export const DEFAULT_EDGE_BANDING: EdgeBanding = {

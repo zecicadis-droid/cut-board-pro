@@ -11,9 +11,11 @@ import {
   Copy,
   Edit2,
   Layers,
+  Calculator,
 } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
 import { calculateNesting } from '@/lib/nesting';
+import { calculateProjectPrice } from '@/lib/price-calculator';
 import {
   generatePartsPDF,
   generateNestingPDF,
@@ -37,6 +39,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { AddPartDialog } from '@/components/AddPartDialog';
 import { NestingPreview } from '@/components/NestingPreview';
 import { toast } from 'sonner';
@@ -51,6 +59,7 @@ export default function ProjectDetailPage() {
   const [partToDelete, setPartToDelete] = useState<string | null>(null);
   const [showNesting, setShowNesting] = useState(false);
   const [selectedMaterialForNesting, setSelectedMaterialForNesting] = useState<string | null>(null);
+  const [showPriceDetails, setShowPriceDetails] = useState(false);
 
   const project = id ? getProject(id) : undefined;
 
@@ -66,17 +75,11 @@ export default function ProjectDetailPage() {
     return groups;
   }, [project]);
 
-  // Izračunaj ukupnu cijenu
-  const totalPrice = useMemo(() => {
-    if (!project) return 0;
-    let price = 0;
-    Object.entries(materialGroups).forEach(([materialId, parts]) => {
-      const nestingResult = calculateNesting(parts, project.settings);
-      const pricePerSheet = parts[0]?.pricePerSheet || project.settings.defaultPricePerSheet || 50;
-      price += nestingResult.totalSheets * pricePerSheet;
-    });
-    return price;
-  }, [project, materialGroups]);
+  // Izračunaj cijene
+  const priceCalculation = useMemo(() => {
+    if (!project || project.parts.length === 0) return null;
+    return calculateProjectPrice(project.parts, project.settings);
+  }, [project]);
 
   if (!project) {
     return (
@@ -239,7 +242,13 @@ export default function ProjectDetailPage() {
             </div>
             <div>
               <span className="text-muted-foreground">Ukupna cijena:</span>
-              <p className="font-bold text-primary">{totalPrice.toFixed(2)} KM</p>
+              <button
+                onClick={() => setShowPriceDetails(true)}
+                className="flex items-center gap-1 font-bold text-primary hover:underline"
+              >
+                {priceCalculation?.totalPrice.toFixed(2) || '0.00'} KM
+                <Calculator className="w-3 h-3" />
+              </button>
             </div>
           </div>
 
@@ -428,6 +437,89 @@ export default function ProjectDetailPage() {
         onOpenChange={setShowNesting}
         materialFilter={selectedMaterialForNesting}
       />
+
+      {/* Price Details Sheet */}
+      <Sheet open={showPriceDetails} onOpenChange={setShowPriceDetails}>
+        <SheetContent side="bottom" className="h-[70vh] overflow-y-auto">
+          <SheetHeader className="mb-4">
+            <SheetTitle className="flex items-center gap-2">
+              <Calculator className="w-5 h-5" />
+              Detaljna kalkulacija cijena
+            </SheetTitle>
+          </SheetHeader>
+
+          {priceCalculation && (
+            <div className="space-y-6">
+              {/* Cijene materijala */}
+              <div>
+                <h3 className="font-semibold mb-3">Materijali (ploče)</h3>
+                <div className="space-y-2">
+                  {Object.entries(priceCalculation.materialPrices).map(([materialId, data]) => (
+                    <div
+                      key={materialId}
+                      className="flex items-center justify-between p-3 bg-muted rounded-xl"
+                    >
+                      <div>
+                        <p className="font-medium">{data.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {data.sheets} ploča × {data.pricePerSheet.toFixed(2)} KM
+                        </p>
+                      </div>
+                      <p className="font-bold text-lg">{data.total.toFixed(2)} KM</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-between items-center mt-3 pt-3 border-t border-border">
+                  <span className="font-medium">Ukupno materijal:</span>
+                  <span className="font-bold text-primary">
+                    {priceCalculation.totalMaterialPrice.toFixed(2)} KM
+                  </span>
+                </div>
+              </div>
+
+              {/* Kant traka */}
+              <div>
+                <h3 className="font-semibold mb-3">Kant traka (ABS)</h3>
+                <div className="p-3 bg-muted rounded-xl">
+                  <div className="flex items-center justify-between mb-2">
+                    <span>Ukupna dužina:</span>
+                    <span className="font-medium">
+                      {(priceCalculation.edgeBandingLength / 1000).toFixed(2)} m
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span>Cijena po metru:</span>
+                    <span className="font-medium">
+                      {(project.settings.edgeBandingPricePerMeter || 0.50).toFixed(2)} KM/m
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-border">
+                    <span className="font-medium">Ukupno kant:</span>
+                    <span className="font-bold text-accent">
+                      {priceCalculation.edgeBandingPrice.toFixed(2)} KM
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Ukupno */}
+              <div className="p-4 bg-primary/10 rounded-xl">
+                <div className="flex items-center justify-between">
+                  <span className="text-lg font-semibold">UKUPNA CIJENA:</span>
+                  <span className="text-2xl font-bold text-primary">
+                    {priceCalculation.totalPrice.toFixed(2)} KM
+                  </span>
+                </div>
+              </div>
+
+              {/* Napomena */}
+              <p className="text-sm text-muted-foreground text-center">
+                Cijene možeš promijeniti u postavkama projekta
+              </p>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
