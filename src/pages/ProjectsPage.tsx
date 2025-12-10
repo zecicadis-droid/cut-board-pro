@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Star, Folder, Search, MoreVertical, Trash2, Edit2 } from 'lucide-react';
+import { Plus, Star, Folder, Search, MoreVertical, Trash2, Edit2, Download } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,8 +68,19 @@ export default function ProjectsPage() {
               <h1 className="text-2xl font-bold text-foreground">CutMaster</h1>
               <p className="text-sm text-muted-foreground">Lista Rezova</p>
             </div>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-lg">CM</span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => navigate('/install')}
+                className="rounded-xl"
+                title="Preuzmi aplikaciju"
+              >
+                <Download className="w-5 h-5" />
+              </Button>
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                <span className="text-primary-foreground font-bold text-lg">CM</span>
+              </div>
             </div>
           </div>
 
