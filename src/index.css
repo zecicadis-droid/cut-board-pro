@@ -6,26 +6,26 @@
 
 @layer base {
   :root {
-    /* CutMaster Design System - Radionica tema */
-    --background: 220 20% 97%;
-    --foreground: 220 20% 10%;
+    /* CutMaster Design System - Warm Workshop Theme */
+    --background: 30 15% 94%;
+    --foreground: 0 0% 18%;
     
-    --card: 0 0% 100%;
-    --card-foreground: 220 20% 10%;
+    --card: 30 20% 98%;
+    --card-foreground: 0 0% 18%;
     
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 10%;
+    --popover: 30 20% 98%;
+    --popover-foreground: 0 0% 18%;
     
-    --primary: 220 90% 50%;
+    --primary: 24 70% 45%;
     --primary-foreground: 0 0% 100%;
     
-    --secondary: 220 15% 92%;
-    --secondary-foreground: 220 20% 25%;
+    --secondary: 30 10% 90%;
+    --secondary-foreground: 0 0% 25%;
     
-    --muted: 220 15% 94%;
-    --muted-foreground: 220 10% 45%;
+    --muted: 30 10% 88%;
+    --muted-foreground: 0 0% 44%;
     
-    --accent: 32 95% 50%;
+    --accent: 24 85% 48%;
     --accent-foreground: 0 0% 100%;
     
     --success: 142 70% 45%;
@@ -37,43 +37,52 @@
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
     
-    --border: 220 15% 88%;
-    --input: 220 15% 88%;
-    --ring: 220 90% 50%;
+    --border: 30 10% 82%;
+    --input: 30 10% 85%;
+    --ring: 24 70% 45%;
     
     --radius: 0.75rem;
     
+    /* Header Gradient */
+    --header-start: 0 0% 22%;
+    --header-end: 0 0% 28%;
+    
+    /* Copper/Wood accents */
+    --copper: 24 70% 45%;
+    --graphite: 0 0% 18%;
+    --warm-grey: 30 10% 70%;
+    
     /* Sidebar */
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 220 20% 25%;
-    --sidebar-primary: 220 90% 50%;
+    --sidebar-background: 30 20% 98%;
+    --sidebar-foreground: 0 0% 25%;
+    --sidebar-primary: 24 70% 45%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 15% 95%;
-    --sidebar-accent-foreground: 220 20% 25%;
-    --sidebar-border: 220 15% 90%;
-    --sidebar-ring: 220 90% 50%;
+    --sidebar-accent: 30 15% 95%;
+    --sidebar-accent-foreground: 0 0% 25%;
+    --sidebar-border: 30 10% 88%;
+    --sidebar-ring: 24 70% 45%;
   }
 
   .dark {
-    --background: 220 25% 8%;
-    --foreground: 220 10% 95%;
+    --background: 0 0% 10%;
+    --foreground: 30 10% 95%;
     
-    --card: 220 25% 12%;
-    --card-foreground: 220 10% 95%;
+    --card: 0 0% 14%;
+    --card-foreground: 30 10% 95%;
     
-    --popover: 220 25% 12%;
-    --popover-foreground: 220 10% 95%;
+    --popover: 0 0% 14%;
+    --popover-foreground: 30 10% 95%;
     
-    --primary: 220 85% 60%;
+    --primary: 24 75% 55%;
     --primary-foreground: 0 0% 100%;
     
-    --secondary: 220 20% 18%;
-    --secondary-foreground: 220 10% 85%;
+    --secondary: 0 0% 18%;
+    --secondary-foreground: 30 10% 85%;
     
-    --muted: 220 20% 15%;
-    --muted-foreground: 220 10% 55%;
+    --muted: 0 0% 16%;
+    --muted-foreground: 30 5% 55%;
     
-    --accent: 32 90% 55%;
+    --accent: 24 80% 50%;
     --accent-foreground: 0 0% 100%;
     
     --success: 142 65% 50%;
@@ -85,18 +94,25 @@
     --destructive: 0 75% 55%;
     --destructive-foreground: 0 0% 100%;
     
-    --border: 220 20% 20%;
-    --input: 220 20% 20%;
-    --ring: 220 85% 60%;
+    --border: 0 0% 22%;
+    --input: 0 0% 22%;
+    --ring: 24 75% 55%;
     
-    --sidebar-background: 220 25% 10%;
-    --sidebar-foreground: 220 10% 90%;
-    --sidebar-primary: 220 85% 60%;
+    --header-start: 0 0% 12%;
+    --header-end: 0 0% 16%;
+    
+    --copper: 24 75% 55%;
+    --graphite: 30 10% 90%;
+    --warm-grey: 0 0% 45%;
+    
+    --sidebar-background: 0 0% 12%;
+    --sidebar-foreground: 30 10% 90%;
+    --sidebar-primary: 24 75% 55%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 20% 15%;
-    --sidebar-accent-foreground: 220 10% 90%;
-    --sidebar-border: 220 20% 18%;
-    --sidebar-ring: 220 85% 60%;
+    --sidebar-accent: 0 0% 16%;
+    --sidebar-accent-foreground: 30 10% 90%;
+    --sidebar-border: 0 0% 20%;
+    --sidebar-ring: 24 75% 55%;
   }
 }
 
@@ -118,6 +134,52 @@
 }
 
 @layer components {
+  /* Warm textured background */
+  .bg-workshop {
+    background-color: hsl(var(--background));
+    background-image: 
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  }
+
+  /* Header gradient */
+  .header-gradient {
+    background: linear-gradient(135deg, hsl(var(--header-start)) 0%, hsl(var(--header-end)) 100%);
+  }
+
+  /* Card with wood texture */
+  .card-wood {
+    @apply bg-card rounded-2xl border border-border/40;
+    background-image: 
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.02'/%3E%3C/svg%3E");
+    box-shadow: 
+      0 2px 8px -2px rgba(0, 0, 0, 0.08),
+      0 4px 16px -4px rgba(0, 0, 0, 0.06);
+  }
+
+  .card-wood:hover {
+    box-shadow: 
+      0 4px 12px -2px rgba(0, 0, 0, 0.1),
+      0 8px 24px -4px rgba(0, 0, 0, 0.08);
+  }
+
+  /* Modern search bar */
+  .search-modern {
+    @apply bg-secondary/60 rounded-2xl border border-border/30
+           shadow-sm transition-all duration-200;
+  }
+
+  .search-modern:focus-within {
+    @apply bg-card border-primary/30 shadow-md;
+  }
+
+  /* Ad banner */
+  .ad-banner {
+    @apply bg-secondary/40 rounded-2xl border border-border/30
+           shadow-sm overflow-hidden;
+    background-image: 
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.02'/%3E%3C/svg%3E");
+  }
+
   /* Velike tipke za radionicu */
   .btn-workshop {
     @apply min-h-[56px] text-lg font-semibold px-6 rounded-xl 
@@ -143,14 +205,33 @@
     @apply text-sm font-medium text-muted-foreground uppercase tracking-wide;
   }
   
-  /* FAB dugme */
+  /* FAB dugme - Modern */
   .fab {
-    @apply fixed bottom-6 right-6 w-16 h-16 rounded-full
-           bg-primary text-primary-foreground
-           shadow-xl hover:shadow-2xl
+    @apply fixed bottom-24 right-4 w-14 h-14 rounded-2xl
+           bg-graphite text-primary-foreground
+           shadow-lg hover:shadow-xl
            flex items-center justify-center
            active:scale-95 transition-all duration-150
            z-50;
+  }
+  
+  /* Tab bar elevated */
+  .tab-bar-elevated {
+    @apply fixed bottom-0 left-0 right-0 
+           bg-card/95 backdrop-blur-lg
+           border-t border-border/50
+           shadow-[0_-4px_20px_-4px_rgba(0,0,0,0.1)]
+           safe-bottom;
+  }
+
+  /* Tab bar item */
+  .tab-item {
+    @apply flex flex-col items-center justify-center gap-1 py-2 px-4
+           text-muted-foreground transition-colors;
+  }
+
+  .tab-item.active {
+    @apply text-primary;
   }
   
   /* Status badge */
