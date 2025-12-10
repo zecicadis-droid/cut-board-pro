@@ -60,6 +60,9 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        copper: "hsl(var(--copper))",
+        graphite: "hsl(var(--graphite))",
+        "warm-grey": "hsl(var(--warm-grey))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -100,6 +103,10 @@ export default {
           from: { opacity: "0", transform: "scale(0.95)" },
           to: { opacity: "1", transform: "scale(1)" },
         },
+        "pulse-soft": {
+          "0%, 100%": { opacity: "1" },
+          "50%": { opacity: "0.7" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -107,10 +114,13 @@ export default {
         "fade-in": "fade-in 0.3s ease-out",
         "slide-in-right": "slide-in-right 0.3s ease-out",
         "scale-in": "scale-in 0.2s ease-out",
+        "pulse-soft": "pulse-soft 2s ease-in-out infinite",
       },
       boxShadow: {
-        "workshop": "0 4px 14px 0 rgba(0, 0, 0, 0.1)",
-        "workshop-lg": "0 10px 25px -5px rgba(0, 0, 0, 0.15)",
+        "workshop": "0 4px 14px 0 rgba(0, 0, 0, 0.08)",
+        "workshop-lg": "0 10px 25px -5px rgba(0, 0, 0, 0.12)",
+        "elevated": "0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 4px 16px -4px rgba(0, 0, 0, 0.06)",
+        "elevated-lg": "0 4px 12px -2px rgba(0, 0, 0, 0.1), 0 8px 24px -4px rgba(0, 0, 0, 0.08)",
       },
     },
   },
