@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useProjects } from '@/hooks/useProjects';
+import { useAppSettings } from '@/hooks/useAppSettings';
 import { Part, DEFAULT_EDGE_BANDING, EdgeBanding } from '@/types';
 import { MaterialSelect } from '@/components/MaterialSelect';
 import { getMaterialById, MaterialOption } from '@/lib/materials';
@@ -30,12 +31,11 @@ export function AddPartDialog({
   editPartId,
 }: AddPartDialogProps) {
   const { getProject, addPart, updatePart } = useProjects();
+  const { settings: appSettings, setDefaultMaterial } = useAppSettings();
   const project = getProject(projectId);
 
-  const [name, setName] = useState('');
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
-  const [thickness, setThickness] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [notes, setNotes] = useState('');
   const [edgeBanding, setEdgeBanding] = useState<EdgeBanding>(DEFAULT_EDGE_BANDING);
@@ -43,41 +43,36 @@ export function AddPartDialog({
   const [materialName, setMaterialName] = useState('');
   const [showMaterialSelect, setShowMaterialSelect] = useState(false);
 
-  // Popuni formu ako uređujemo postojeći dio
+  // Popuni formu ako uredujemo postojeci dio
   useEffect(() => {
     if (editPartId && project) {
       const part = project.parts.find((p) => p.id === editPartId);
       if (part) {
-        setName(part.name);
         setLength(part.length.toString());
         setWidth(part.width.toString());
-        setThickness(part.thickness.toString());
         setQuantity(part.quantity.toString());
         setNotes(part.notes || '');
         setEdgeBanding(part.edgeBanding || DEFAULT_EDGE_BANDING);
         setMaterial(part.material);
         setMaterialName(part.materialName || '');
       }
-    } else if (project) {
-      // Reset forme za novi dio
-      setName('');
+    } else {
+      // Reset forme za novi dio - koristi globalni default materijal
       setLength('');
       setWidth('');
-      setThickness(project.settings.sheetThickness.toString() || '18');
       setQuantity('1');
       setNotes('');
       setEdgeBanding(DEFAULT_EDGE_BANDING);
-      setMaterial(project.settings.defaultMaterial);
-      setMaterialName(project.settings.defaultMaterialName || '');
+      setMaterial(appSettings.defaultMaterial);
+      setMaterialName(appSettings.defaultMaterialName);
     }
-  }, [editPartId, project, open]);
+  }, [editPartId, project, open, appSettings.defaultMaterial, appSettings.defaultMaterialName]);
 
   const handleMaterialSelect = (mat: MaterialOption) => {
     setMaterial(mat.id);
     setMaterialName(mat.name);
-    if (mat.thickness.length > 0) {
-      setThickness(mat.thickness[0].toString());
-    }
+    // Memorisi kao default za buducnost
+    setDefaultMaterial(mat.id, mat.name);
   };
 
   const handleSave = () => {
@@ -88,29 +83,26 @@ export function AddPartDialog({
 
     const lengthNum = parseFloat(length);
     const widthNum = parseFloat(width);
-    const thicknessNum = parseFloat(thickness);
     const quantityNum = parseInt(quantity);
 
     if (isNaN(lengthNum) || lengthNum <= 0) {
-      toast.error('Unesite ispravnu mjeru (U smjeru goda)');
+      toast.error('Unesite ispravnu mjeru (U smijeru goda)');
       return;
     }
 
     if (isNaN(widthNum) || widthNum <= 0) {
-      toast.error('Unesite ispravnu mjeru (Kontra smjera goda)');
+      toast.error('Unesite ispravnu mjeru (Kontra smijera goda)');
       return;
     }
 
     if (isNaN(quantityNum) || quantityNum <= 0) {
-      toast.error('Unesite ispravnu količinu');
+      toast.error('Unesite ispravnu kolicinu');
       return;
     }
 
     const partData: Omit<Part, 'id'> = {
-      name: name.trim() || materialName || material,
       length: lengthNum,
       width: widthNum,
-      thickness: thicknessNum || project?.settings.sheetThickness || 18,
       quantity: quantityNum,
       notes: notes.trim() || undefined,
       edgeBanding: edgeBanding,
@@ -120,7 +112,7 @@ export function AddPartDialog({
 
     if (editPartId) {
       updatePart(projectId, editPartId, partData);
-      toast.success('Dio je ažuriran');
+      toast.success('Dio je azuriran');
     } else {
       addPart(projectId, partData);
       toast.success('Dio je dodan');
@@ -179,25 +171,11 @@ export function AddPartDialog({
               </button>
             </div>
 
-            {/* Naziv */}
-            <div>
-              <Label htmlFor="part-name" className="label-workshop">
-                Naziv dijela (opcionalno)
-              </Label>
-              <Input
-                id="part-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="input-workshop mt-1"
-                placeholder="npr. Bočna stranica"
-              />
-            </div>
-
             {/* Dimenzije - Smjer goda */}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="part-length" className="label-workshop">
-                  U smjeru goda (mm) *
+                  U smijeru goda (mm) *
                 </Label>
                 <Input
                   id="part-length"
@@ -212,7 +190,7 @@ export function AddPartDialog({
 
               <div>
                 <Label htmlFor="part-width" className="label-workshop">
-                  Kontra smjera goda (mm) *
+                  Kontra smijera goda (mm) *
                 </Label>
                 <Input
                   id="part-width"
@@ -237,7 +215,7 @@ export function AddPartDialog({
                   onClick={() => cycleEdgeBanding('uSmjeruGoda')}
                   className={`p-3 rounded-xl border-2 transition-all text-center ${getEdgeBandingClass(edgeBanding.uSmjeruGoda)}`}
                 >
-                  <span className="text-xs block mb-1">U smjeru goda</span>
+                  <span className="text-xs block mb-1">U smijeru goda</span>
                   <span className="text-lg font-bold">{getEdgeBandingLabel(edgeBanding.uSmjeruGoda)}</span>
                 </button>
                 <button
@@ -245,7 +223,7 @@ export function AddPartDialog({
                   onClick={() => cycleEdgeBanding('kontraSmjeraGoda')}
                   className={`p-3 rounded-xl border-2 transition-all text-center ${getEdgeBandingClass(edgeBanding.kontraSmjeraGoda)}`}
                 >
-                  <span className="text-xs block mb-1">Kontra smjera goda</span>
+                  <span className="text-xs block mb-1">Kontra smijera goda</span>
                   <span className="text-lg font-bold">{getEdgeBandingLabel(edgeBanding.kontraSmjeraGoda)}</span>
                 </button>
               </div>
@@ -254,36 +232,19 @@ export function AddPartDialog({
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="part-thickness" className="label-workshop">
-                  Debljina (mm)
-                </Label>
-                <Input
-                  id="part-thickness"
-                  type="number"
-                  value={thickness}
-                  onChange={(e) => setThickness(e.target.value)}
-                  className="input-workshop mt-1"
-                  placeholder="18"
-                  inputMode="decimal"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="part-quantity" className="label-workshop">
-                  Količina (kom)
-                </Label>
-                <Input
-                  id="part-quantity"
-                  type="number"
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  className="input-workshop mt-1"
-                  min="1"
-                  inputMode="numeric"
-                />
-              </div>
+            <div>
+              <Label htmlFor="part-quantity" className="label-workshop">
+                Kolicina (kom)
+              </Label>
+              <Input
+                id="part-quantity"
+                type="number"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                className="input-workshop mt-1"
+                min="1"
+                inputMode="numeric"
+              />
             </div>
 
             {/* Napomena */}

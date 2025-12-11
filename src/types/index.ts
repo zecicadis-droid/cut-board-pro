@@ -7,16 +7,13 @@ export interface EdgeBanding {
 
 export interface Part {
   id: string;
-  name: string;
-  length: number; // mm - U smjeru goda
-  width: number; // mm - Kontra smjera goda
-  thickness: number; // mm
+  length: number; // mm - U smijeru goda
+  width: number; // mm - Kontra smijera goda
   quantity: number;
   material: string; // ID materijala - obavezno polje
   materialName?: string; // Puni naziv materijala
   edgeBanding: EdgeBanding;
   notes?: string;
-  pricePerSheet?: number; // Cijena po ploči (KM)
 }
 
 export interface Project {
@@ -32,14 +29,10 @@ export interface Project {
 }
 
 export interface ProjectSettings {
-  sheetLength: number; // dužina standardne ploče
-  sheetWidth: number; // širina standardne ploče
-  sheetThickness: number; // debljina ploče
+  sheetLength: number; // duzina standardne ploce
+  sheetWidth: number; // sirina standardne ploce
   defaultMaterial: string; // Default ID materijala
   defaultMaterialName?: string; // Default puni naziv materijala
-  defaultPricePerSheet?: number; // Default cijena po ploči
-  edgeBandingPricePerMeter?: number; // Cijena kant trake po dužnom metru (KM)
-  materialPrices?: Record<string, number>; // Cijena po ploči za svaki materijal
 }
 
 export interface Folder {
@@ -66,27 +59,23 @@ export interface NestingResult {
   totalSheets: number;
   efficiency: number;
   totalWaste: number;
-  totalPrice?: number; // Ukupna cijena ploča
+  totalPrice?: number; // Ukupna cijena ploca
 }
 
 export interface PriceCalculation {
-  materialPrices: Record<string, { sheets: number; pricePerSheet: number; total: number; name: string }>;
+  materialPrices: Record<string, { sheets: number; pricePerSheet: number; total: number; name: string; area: number }>;
   totalMaterialPrice: number;
   edgeBandingLength: number; // u mm
   edgeBandingPrice: number;
   totalPrice: number;
 }
 
-// Default vrijednosti
+// Default vrijednosti - Iverica 2800x2070, MDF 2800x1220
 export const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   sheetLength: 2800,
   sheetWidth: 2070,
-  sheetThickness: 18,
   defaultMaterial: 'bijela',
   defaultMaterialName: 'Bijela (W980)',
-  defaultPricePerSheet: 50,
-  edgeBandingPricePerMeter: 0.50, // 0.50 KM po dužnom metru
-  materialPrices: {},
 };
 
 export const DEFAULT_EDGE_BANDING: EdgeBanding = {
