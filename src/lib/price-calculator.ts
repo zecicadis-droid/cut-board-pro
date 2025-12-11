@@ -7,14 +7,14 @@ export function calculateEdgeBandingLength(parts: Part[]): number {
   parts.forEach((part) => {
     const { length, width, quantity, edgeBanding } = part;
     
-    // U smjeru goda - kant se stavlja na kraće strane (width dimenzija)
+    // U smijeru goda - kant se stavlja na krace strane (width dimenzija)
     if (edgeBanding?.uSmjeruGoda === 1) {
       totalLength += width * quantity; // jedna strana
     } else if (edgeBanding?.uSmjeruGoda === 2) {
       totalLength += width * 2 * quantity; // obje strane
     }
     
-    // Kontra smjera goda - kant se stavlja na duže strane (length dimenzija)
+    // Kontra smijera goda - kant se stavlja na duze strane (length dimenzija)
     if (edgeBanding?.kontraSmjeraGoda === 1) {
       totalLength += length * quantity; // jedna strana
     } else if (edgeBanding?.kontraSmjeraGoda === 2) {
@@ -27,7 +27,10 @@ export function calculateEdgeBandingLength(parts: Part[]): number {
 
 export function calculateProjectPrice(
   parts: Part[],
-  settings: ProjectSettings
+  settings: ProjectSettings,
+  materialPrices: Record<string, number>,
+  edgeBandingPricePerMeter: number,
+  priceType: 'sheet' | 'sqm' = 'sheet'
 ): PriceCalculation {
   // Grupiraj dijelove po materijalu
   const materialGroups: Record<string, Part[]> = {};
@@ -37,38 +40,57 @@ export function calculateProjectPrice(
     materialGroups[key].push(part);
   });
 
-  // Izračunaj cijenu za svaki materijal
-  const materialPrices: PriceCalculation['materialPrices'] = {};
+  // Izracunaj cijenu za svaki materijal
+  const calculatedMaterialPrices: PriceCalculation['materialPrices'] = {};
   let totalMaterialPrice = 0;
+
+  // Povrsina jedne ploce u m2
+  const sheetAreaM2 = (settings.sheetLength * settings.sheetWidth) / 1000000;
 
   Object.entries(materialGroups).forEach(([materialId, materialParts]) => {
     const nestingResult = calculateNesting(materialParts, settings);
     const sheets = nestingResult.totalSheets;
     
-    // Uzmi cijenu iz settings.materialPrices ili default
-    const pricePerSheet = settings.materialPrices?.[materialId] 
-      || settings.defaultPricePerSheet 
-      || 50;
+    // Uzmi cijenu iz globalnih postavki
+    const pricePerSheet = materialPrices[materialId] || 50;
     
-    const total = sheets * pricePerSheet;
+    // Izracunaj stvarnu iskoristenu povrsinu u m2
+    const usedArea = materialParts.reduce((sum, p) => sum + (p.length * p.width * p.quantity) / 1000000, 0);
+    const totalSheetArea = sheets * sheetAreaM2;
     
-    materialPrices[materialId] = {
+    let total: number;
+    if (priceType === 'sqm') {
+      // Cijena po m2
+      // Ako se koristi cijela ploca (ili vise), racunaj po ploci
+      if (sheets >= 1 && usedArea >= sheetAreaM2 * 0.9) {
+        total = sheets * pricePerSheet;
+      } else {
+        // Racunaj po m2
+        const pricePerM2 = pricePerSheet / sheetAreaM2;
+        total = usedArea * pricePerM2;
+      }
+    } else {
+      // Cijena po ploci
+      total = sheets * pricePerSheet;
+    }
+    
+    calculatedMaterialPrices[materialId] = {
       sheets,
       pricePerSheet,
       total,
       name: materialParts[0]?.materialName || materialId,
+      area: usedArea,
     };
     
     totalMaterialPrice += total;
   });
 
-  // Izračunaj dužinu i cijenu kant trake
+  // Izracunaj duzinu i cijenu kant trake
   const edgeBandingLength = calculateEdgeBandingLength(parts);
-  const edgeBandingPricePerMeter = settings.edgeBandingPricePerMeter || 0.50;
   const edgeBandingPrice = (edgeBandingLength / 1000) * edgeBandingPricePerMeter;
 
   return {
-    materialPrices,
+    materialPrices: calculatedMaterialPrices,
     totalMaterialPrice,
     edgeBandingLength,
     edgeBandingPrice,

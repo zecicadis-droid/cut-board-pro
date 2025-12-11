@@ -27,7 +27,7 @@ export function useProjects() {
     [setProjects]
   );
 
-  // Ažuriranje projekta
+  // Azuriranje projekta
   const updateProject = useCallback(
     (id: string, updates: Partial<Project>) => {
       setProjects((prev) =>
@@ -81,7 +81,7 @@ export function useProjects() {
     [setProjects]
   );
 
-  // Ažuriranje komada
+  // Azuriranje komada
   const updatePart = useCallback(
     (projectId: string, partId: string, updates: Partial<Part>) => {
       setProjects((prev) =>
@@ -131,7 +131,6 @@ export function useProjects() {
           const duplicatedPart: Part = {
             ...partToDuplicate,
             id: uuidv4(),
-            name: `${partToDuplicate.name} (kopija)`,
           };
           
           return {

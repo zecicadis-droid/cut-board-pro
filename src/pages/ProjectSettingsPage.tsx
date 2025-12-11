@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, ChevronRight, DollarSign } from 'lucide-react';
+import { ArrowLeft, Save, ChevronRight } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
 import { ProjectSettings, DEFAULT_PROJECT_SETTINGS } from '@/types';
 import { MaterialSelect } from '@/components/MaterialSelect';
@@ -23,18 +23,6 @@ export default function ProjectSettingsPage() {
   const [settings, setSettings] = useState<ProjectSettings>(DEFAULT_PROJECT_SETTINGS);
   const [showMaterialSelect, setShowMaterialSelect] = useState(false);
 
-  // Pronađi sve jedinstvene materijale u projektu
-  const usedMaterials = useMemo(() => {
-    if (!project) return [];
-    const materialSet = new Map<string, string>();
-    project.parts.forEach((part) => {
-      if (!materialSet.has(part.material)) {
-        materialSet.set(part.material, part.materialName || part.material);
-      }
-    });
-    return Array.from(materialSet.entries()).map(([id, name]) => ({ id, name }));
-  }, [project]);
-
   useEffect(() => {
     if (project) {
       setName(project.name);
@@ -47,7 +35,7 @@ export default function ProjectSettingsPage() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-xl font-semibold mb-2">Projekt nije pronađen</h2>
+          <h2 className="text-xl font-semibold mb-2">Projekt nije pronaden</h2>
           <Button onClick={() => navigate('/')}>Nazad na listu</Button>
         </div>
       </div>
@@ -75,19 +63,13 @@ export default function ProjectSettingsPage() {
       ...s,
       defaultMaterial: material.id,
       defaultMaterialName: material.name,
-      sheetThickness: material.thickness[0] || s.sheetThickness,
     }));
   };
 
-  const handleMaterialPriceChange = (materialId: string, price: number) => {
-    setSettings((s) => ({
-      ...s,
-      materialPrices: {
-        ...s.materialPrices,
-        [materialId]: price,
-      },
-    }));
-  };
+  // Odredi kategoriju materijala za odabir dimenzija
+  const isMDF = settings.defaultMaterial?.includes('mdf') || 
+                settings.defaultMaterial?.includes('medijapan') ||
+                settings.defaultMaterialName?.toLowerCase().includes('mdf');
 
   return (
     <div className="min-h-screen bg-background">
@@ -129,7 +111,7 @@ export default function ProjectSettingsPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="input-workshop mt-1"
-                placeholder="npr. Kuhinja Marić"
+                placeholder="npr. Kuhinja Maric"
               />
             </div>
 
@@ -166,104 +148,17 @@ export default function ProjectSettingsPage() {
             </div>
             <ChevronRight className="w-5 h-5 text-muted-foreground" />
           </button>
-
-          <div className="mt-4">
-            <Label htmlFor="defaultPrice" className="label-workshop">
-              Default cijena po ploči (KM)
-            </Label>
-            <Input
-              id="defaultPrice"
-              type="number"
-              value={settings.defaultPricePerSheet || ''}
-              onChange={(e) =>
-                setSettings((s) => ({
-                  ...s,
-                  defaultPricePerSheet: parseFloat(e.target.value) || 0,
-                }))
-              }
-              className="input-workshop mt-1"
-              placeholder="50"
-            />
-          </div>
         </section>
 
-        {/* Cijene materijala */}
-        {usedMaterials.length > 0 && (
-          <section className="card-elevated p-4 mb-6">
-            <div className="flex items-center gap-2 mb-4">
-              <DollarSign className="w-5 h-5 text-primary" />
-              <h2 className="font-semibold">Cijene materijala</h2>
-            </div>
-            <p className="text-sm text-muted-foreground mb-4">
-              Postavi cijenu po ploči za svaki korišteni materijal
-            </p>
-
-            <div className="space-y-3">
-              {usedMaterials.map((material) => (
-                <div key={material.id} className="flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <Label className="label-workshop truncate block">
-                      {material.name}
-                    </Label>
-                  </div>
-                  <div className="w-28">
-                    <Input
-                      type="number"
-                      value={settings.materialPrices?.[material.id] || settings.defaultPricePerSheet || ''}
-                      onChange={(e) =>
-                        handleMaterialPriceChange(material.id, parseFloat(e.target.value) || 0)
-                      }
-                      className="input-workshop text-right"
-                      placeholder="KM"
-                    />
-                  </div>
-                  <span className="text-sm text-muted-foreground">KM</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Cijena kant trake */}
+        {/* Postavke ploce */}
         <section className="card-elevated p-4 mb-6">
-          <div className="flex items-center gap-2 mb-4">
-            <DollarSign className="w-5 h-5 text-accent" />
-            <h2 className="font-semibold">Cijena kant trake</h2>
-          </div>
-
-          <div>
-            <Label htmlFor="edgeBandingPrice" className="label-workshop">
-              Cijena po dužnom metru (KM)
-            </Label>
-            <Input
-              id="edgeBandingPrice"
-              type="number"
-              step="0.01"
-              value={settings.edgeBandingPricePerMeter || ''}
-              onChange={(e) =>
-                setSettings((s) => ({
-                  ...s,
-                  edgeBandingPricePerMeter: parseFloat(e.target.value) || 0,
-                }))
-              }
-              className="input-workshop mt-1"
-              placeholder="0.50"
-            />
-            <p className="text-xs text-muted-foreground mt-2">
-              ABS traka - uobičajena cijena: 0.30 - 1.00 KM/m
-            </p>
-          </div>
-        </section>
-
-        {/* Postavke ploče */}
-        <section className="card-elevated p-4 mb-6">
-          <h2 className="font-semibold mb-4">Dimenzije ploče</h2>
+          <h2 className="font-semibold mb-4">Dimenzije ploce</h2>
 
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="sheetLength" className="label-workshop">
-                  Dužina ploče (mm)
+                  Duzina ploce (mm)
                 </Label>
                 <Input
                   id="sheetLength"
@@ -281,7 +176,7 @@ export default function ProjectSettingsPage() {
 
               <div>
                 <Label htmlFor="sheetWidth" className="label-workshop">
-                  Širina ploče (mm)
+                  Sirina ploce (mm)
                 </Label>
                 <Input
                   id="sheetWidth"
@@ -297,24 +192,6 @@ export default function ProjectSettingsPage() {
                 />
               </div>
             </div>
-
-            <div>
-              <Label htmlFor="sheetThickness" className="label-workshop">
-                Debljina (mm)
-              </Label>
-              <Input
-                id="sheetThickness"
-                type="number"
-                value={settings.sheetThickness}
-                onChange={(e) =>
-                  setSettings((s) => ({
-                    ...s,
-                    sheetThickness: parseInt(e.target.value) || 0,
-                  }))
-                }
-                className="input-workshop mt-1"
-              />
-            </div>
           </div>
         </section>
 
@@ -322,36 +199,82 @@ export default function ProjectSettingsPage() {
         <section className="card-elevated p-4">
           <h2 className="font-semibold mb-4">Brze postavke dimenzija</h2>
           <p className="text-sm text-muted-foreground mb-4">
-            Uobičajene dimenzije ploča u BiH
+            Standardne dimenzije ploca u BiH
           </p>
 
           <div className="grid grid-cols-2 gap-2">
-            {[
-              { name: 'Standard 2800x2070', length: 2800, width: 2070 },
-              { name: 'Standard 2750x1830', length: 2750, width: 1830 },
-              { name: 'Kronošpan', length: 2800, width: 2070 },
-              { name: 'EGGER', length: 2800, width: 2070 },
-            ].map((preset) => (
-              <Button
-                key={preset.name}
-                variant="outline"
-                className="h-auto py-3 justify-start text-left"
-                onClick={() =>
-                  setSettings((s) => ({
-                    ...s,
-                    sheetLength: preset.length,
-                    sheetWidth: preset.width,
-                  }))
-                }
-              >
-                <div>
-                  <div className="font-medium">{preset.name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {preset.length} x {preset.width} mm
-                  </div>
+            <Button
+              variant={!isMDF ? "default" : "outline"}
+              className="h-auto py-3 justify-start text-left"
+              onClick={() =>
+                setSettings((s) => ({
+                  ...s,
+                  sheetLength: 2800,
+                  sheetWidth: 2070,
+                }))
+              }
+            >
+              <div>
+                <div className="font-medium">Iverica Standard</div>
+                <div className="text-xs opacity-70">
+                  2800 x 2070 mm
                 </div>
-              </Button>
-            ))}
+              </div>
+            </Button>
+            <Button
+              variant={isMDF ? "default" : "outline"}
+              className="h-auto py-3 justify-start text-left"
+              onClick={() =>
+                setSettings((s) => ({
+                  ...s,
+                  sheetLength: 2800,
+                  sheetWidth: 1220,
+                }))
+              }
+            >
+              <div>
+                <div className="font-medium">MDF Standard</div>
+                <div className="text-xs opacity-70">
+                  2800 x 1220 mm
+                </div>
+              </div>
+            </Button>
+            <Button
+              variant="outline"
+              className="h-auto py-3 justify-start text-left"
+              onClick={() =>
+                setSettings((s) => ({
+                  ...s,
+                  sheetLength: 2750,
+                  sheetWidth: 1830,
+                }))
+              }
+            >
+              <div>
+                <div className="font-medium">Alternativa</div>
+                <div className="text-xs opacity-70">
+                  2750 x 1830 mm
+                </div>
+              </div>
+            </Button>
+            <Button
+              variant="outline"
+              className="h-auto py-3 justify-start text-left"
+              onClick={() =>
+                setSettings((s) => ({
+                  ...s,
+                  sheetLength: 2620,
+                  sheetWidth: 2070,
+                }))
+              }
+            >
+              <div>
+                <div className="font-medium">EGGER</div>
+                <div className="text-xs opacity-70">
+                  2620 x 2070 mm
+                </div>
+              </div>
+            </Button>
           </div>
         </section>
       </main>

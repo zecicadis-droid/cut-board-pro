@@ -14,6 +14,7 @@ import {
   Calculator,
 } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
+import { useAppSettings } from '@/hooks/useAppSettings';
 import { calculateNesting } from '@/lib/nesting';
 import { calculateProjectPrice } from '@/lib/price-calculator';
 import {
@@ -53,6 +54,7 @@ export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getProject, deletePart, duplicatePart } = useProjects();
+  const { settings: appSettings } = useAppSettings();
   const [showAddPart, setShowAddPart] = useState(false);
   const [editingPartId, setEditingPartId] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -75,17 +77,23 @@ export default function ProjectDetailPage() {
     return groups;
   }, [project]);
 
-  // Izračunaj cijene
+  // Izracunaj cijene
   const priceCalculation = useMemo(() => {
     if (!project || project.parts.length === 0) return null;
-    return calculateProjectPrice(project.parts, project.settings);
-  }, [project]);
+    return calculateProjectPrice(
+      project.parts, 
+      project.settings, 
+      appSettings.materialPrices,
+      appSettings.edgeBandingPricePerMeter,
+      appSettings.priceType
+    );
+  }, [project, appSettings]);
 
   if (!project) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-xl font-semibold mb-2">Projekt nije pronađen</h2>
+          <h2 className="text-xl font-semibold mb-2">Projekt nije pronaden</h2>
           <Button onClick={() => navigate('/')}>Nazad na listu</Button>
         </div>
       </div>
@@ -141,11 +149,11 @@ export default function ProjectDetailPage() {
 
   // Funkcija za prikaz kanta
   const getKantDisplay = (part: typeof project.parts[0]) => {
-    const uSmjeru = part.edgeBanding?.uSmjeruGoda || 0;
+    const uSmijeru = part.edgeBanding?.uSmjeruGoda || 0;
     const kontra = part.edgeBanding?.kontraSmjeraGoda || 0;
     
     const parts = [];
-    if (uSmjeru > 0) parts.push(`↕${uSmjeru}X`);
+    if (uSmijeru > 0) parts.push(`↕${uSmijeru}X`);
     if (kontra > 0) parts.push(`↔${kontra}X`);
     
     return parts.length > 0 ? parts.join(' ') : '-';
@@ -227,21 +235,17 @@ export default function ProjectDetailPage() {
         <div className="card-elevated p-4 mb-6">
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <span className="text-muted-foreground">Dimenzije ploče:</span>
+              <span className="text-muted-foreground">Dimenzije ploce:</span>
               <p className="font-medium">
                 {project.settings.sheetLength} x {project.settings.sheetWidth} mm
               </p>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Debljina:</span>
-              <p className="font-medium">{project.settings.sheetThickness} mm</p>
             </div>
             <div>
               <span className="text-muted-foreground">Materijala:</span>
               <p className="font-medium">{uniqueMaterials.length} vrsta</p>
             </div>
             <div>
-              <span className="text-muted-foreground">Ukupna cijena:</span>
+              <span className="text-muted-foreground">Cijena ({appSettings.priceType === 'sqm' ? 'po m²' : 'po ploci'}):</span>
               <button
                 onClick={() => setShowPriceDetails(true)}
                 className="flex items-center gap-1 font-bold text-primary hover:underline"
@@ -315,13 +319,13 @@ export default function ProjectDetailPage() {
                               {index + 1}
                             </span>
                             <h3 className="font-semibold text-foreground truncate">
-                              {part.name || part.materialName || materialId}
+                              {part.length} x {part.width} mm
                             </h3>
                           </div>
 
-                          <div className="grid grid-cols-4 gap-2 text-sm">
+                          <div className="grid grid-cols-3 gap-2 text-sm">
                             <div className="bg-muted rounded-lg p-2 text-center">
-                              <span className="text-[10px] text-muted-foreground block leading-tight">U smjeru goda</span>
+                              <span className="text-[10px] text-muted-foreground block leading-tight">U smijeru goda</span>
                               <span className="font-semibold text-sm">{part.length}</span>
                             </div>
                             <div className="bg-muted rounded-lg p-2 text-center">
@@ -332,17 +336,18 @@ export default function ProjectDetailPage() {
                               <span className="text-[10px] text-muted-foreground block leading-tight">Kant</span>
                               <span className="font-semibold text-sm">{getKantDisplay(part)}</span>
                             </div>
-                            <div className="bg-muted rounded-lg p-2 text-center">
-                              <span className="text-[10px] text-muted-foreground block leading-tight">Kom</span>
-                              <span className="font-semibold text-sm">{part.quantity}</span>
-                            </div>
                           </div>
 
-                          {part.notes && (
-                            <p className="text-xs text-muted-foreground mt-2 truncate">
-                              📝 {part.notes}
-                            </p>
-                          )}
+                          <div className="mt-2 flex items-center gap-2">
+                            <span className="text-xs bg-secondary px-2 py-0.5 rounded">
+                              {part.quantity} kom
+                            </span>
+                            {part.notes && (
+                              <span className="text-xs text-muted-foreground truncate">
+                                📝 {part.notes}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <DropdownMenu>
@@ -373,7 +378,7 @@ export default function ProjectDetailPage() {
                               }}
                             >
                               <Trash2 className="w-4 h-4 mr-2" />
-                              Obriši
+                              Obrisi
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -415,7 +420,7 @@ export default function ProjectDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Obrisati dio?</AlertDialogTitle>
             <AlertDialogDescription>
-              Ovaj dio će biti trajno obrisan iz projekta.
+              Ovaj dio ce biti trajno obrisan iz projekta.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -424,7 +429,7 @@ export default function ProjectDetailPage() {
               onClick={handleDeletePart}
               className="bg-destructive text-destructive-foreground"
             >
-              Obriši
+              Obrisi
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -452,7 +457,7 @@ export default function ProjectDetailPage() {
             <div className="space-y-6">
               {/* Cijene materijala */}
               <div>
-                <h3 className="font-semibold mb-3">Materijali (ploče)</h3>
+                <h3 className="font-semibold mb-3">Materijali (ploce)</h3>
                 <div className="space-y-2">
                   {Object.entries(priceCalculation.materialPrices).map(([materialId, data]) => (
                     <div
@@ -462,7 +467,7 @@ export default function ProjectDetailPage() {
                       <div>
                         <p className="font-medium">{data.name}</p>
                         <p className="text-sm text-muted-foreground">
-                          {data.sheets} ploča × {data.pricePerSheet.toFixed(2)} KM
+                          {data.sheets} ploca × {data.pricePerSheet.toFixed(2)} KM
                         </p>
                       </div>
                       <p className="font-bold text-lg">{data.total.toFixed(2)} KM</p>
@@ -482,7 +487,7 @@ export default function ProjectDetailPage() {
                 <h3 className="font-semibold mb-3">Kant traka (ABS)</h3>
                 <div className="p-3 bg-muted rounded-xl">
                   <div className="flex items-center justify-between mb-2">
-                    <span>Ukupna dužina:</span>
+                    <span>Ukupna duzina:</span>
                     <span className="font-medium">
                       {(priceCalculation.edgeBandingLength / 1000).toFixed(2)} m
                     </span>
@@ -490,7 +495,7 @@ export default function ProjectDetailPage() {
                   <div className="flex items-center justify-between mb-2">
                     <span>Cijena po metru:</span>
                     <span className="font-medium">
-                      {(project.settings.edgeBandingPricePerMeter || 0.50).toFixed(2)} KM/m
+                      {appSettings.edgeBandingPricePerMeter.toFixed(2)} KM/m
                     </span>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-border">
@@ -514,7 +519,7 @@ export default function ProjectDetailPage() {
 
               {/* Napomena */}
               <p className="text-sm text-muted-foreground text-center">
-                Cijene možeš promijeniti u postavkama projekta
+                Cijene mozes promijeniti u postavkama aplikacije
               </p>
             </div>
           )}

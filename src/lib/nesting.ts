@@ -1,5 +1,5 @@
 // Guillotine-style nesting algoritam za CutMaster
-// Jednostavan ali efikasan algoritam za rezanje ploča
+// Optimizirani algoritam za minimiziranje broja ploca
 
 import { Part, Sheet, CutPiece, NestingResult, ProjectSettings } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
@@ -11,7 +11,7 @@ interface FreeRectangle {
   height: number;
 }
 
-// Razvij sve dijelove u pojedinačne komade (prema quantity)
+// Razvij sve dijelove u pojedinacne komade (prema quantity)
 function expandParts(parts: Part[]): Part[] {
   const expanded: Part[] = [];
   parts.forEach((part) => {
@@ -22,12 +22,21 @@ function expandParts(parts: Part[]): Part[] {
   return expanded;
 }
 
-// Sortiraj dijelove po površini (veći prvo - poboljšava efikasnost)
+// Sortiraj dijelove po povrsini (veci prvo - poboljsava efikasnost)
+// Zatim po duzoj dimenziji za bolje pakiranje
 function sortByArea(parts: Part[]): Part[] {
-  return [...parts].sort((a, b) => b.length * b.width - a.length * a.width);
+  return [...parts].sort((a, b) => {
+    const areaA = a.length * a.width;
+    const areaB = b.length * b.width;
+    if (areaB !== areaA) return areaB - areaA;
+    // Ako su iste povrsine, sortiraj po duzoj dimenziji
+    const maxA = Math.max(a.length, a.width);
+    const maxB = Math.max(b.length, b.width);
+    return maxB - maxA;
+  });
 }
 
-// Provjeri može li dio stati u pravokutnik
+// Provjeri moze li dio stati u pravokutnik
 function canFit(
   part: Part,
   rect: FreeRectangle,
@@ -38,7 +47,8 @@ function canFit(
   return partWidth <= rect.width && partHeight <= rect.height;
 }
 
-// Guillotine rezanje - podijeli slobodni prostor nakon postavljanja komada
+// Poboljsano Guillotine rezanje - podijeli slobodni prostor nakon postavljanja komada
+// Koristi "Best Short Side Fit" heuristiku
 function guillotineSplit(
   rect: FreeRectangle,
   pieceWidth: number,
@@ -46,32 +56,109 @@ function guillotineSplit(
 ): FreeRectangle[] {
   const newRects: FreeRectangle[] = [];
   
-  // Desni ostatak
   const rightWidth = rect.width - pieceWidth;
-  if (rightWidth > 50) { // minimalna korisna širina
-    newRects.push({
-      x: rect.x + pieceWidth,
-      y: rect.y,
-      width: rightWidth,
-      height: rect.height,
-    });
-  }
-  
-  // Donji ostatak (ispod komada, ne cijela širina)
   const bottomHeight = rect.height - pieceHeight;
-  if (bottomHeight > 50) { // minimalna korisna visina
-    newRects.push({
-      x: rect.x,
-      y: rect.y + pieceHeight,
-      width: pieceWidth,
-      height: bottomHeight,
-    });
+  
+  // "Best Short Side Fit" - dijeli tako da manji ostatak ostane koristan
+  if (rightWidth > 20 && bottomHeight > 20) {
+    // Dijeli horizontalno ili vertikalno ovisno sto je bolje
+    if (rightWidth * rect.height >= pieceWidth * bottomHeight) {
+      // Horizontalni rez je bolji
+      if (rightWidth > 20) {
+        newRects.push({
+          x: rect.x + pieceWidth,
+          y: rect.y,
+          width: rightWidth,
+          height: rect.height,
+        });
+      }
+      if (bottomHeight > 20) {
+        newRects.push({
+          x: rect.x,
+          y: rect.y + pieceHeight,
+          width: pieceWidth,
+          height: bottomHeight,
+        });
+      }
+    } else {
+      // Vertikalni rez je bolji
+      if (bottomHeight > 20) {
+        newRects.push({
+          x: rect.x,
+          y: rect.y + pieceHeight,
+          width: rect.width,
+          height: bottomHeight,
+        });
+      }
+      if (rightWidth > 20) {
+        newRects.push({
+          x: rect.x + pieceWidth,
+          y: rect.y,
+          width: rightWidth,
+          height: pieceHeight,
+        });
+      }
+    }
+  } else {
+    // Samo jedan pravokutnik je dovoljno velik
+    if (rightWidth > 20) {
+      newRects.push({
+        x: rect.x + pieceWidth,
+        y: rect.y,
+        width: rightWidth,
+        height: rect.height,
+      });
+    }
+    if (bottomHeight > 20) {
+      newRects.push({
+        x: rect.x,
+        y: rect.y + pieceHeight,
+        width: pieceWidth,
+        height: bottomHeight,
+      });
+    }
   }
   
   return newRects;
 }
 
-// Nesting za jednu ploču
+// Pronadi najbolji pravokutnik za dio (Best Area Fit)
+function findBestRect(
+  part: Part,
+  freeRects: FreeRectangle[]
+): { index: number; rotated: boolean } | null {
+  let bestIndex = -1;
+  let bestRotated = false;
+  let bestScore = Infinity;
+  
+  for (let i = 0; i < freeRects.length; i++) {
+    const rect = freeRects[i];
+    
+    // Probaj normalno
+    if (canFit(part, rect, false)) {
+      const score = rect.width * rect.height - part.length * part.width;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIndex = i;
+        bestRotated = false;
+      }
+    }
+    
+    // Probaj rotirano
+    if (canFit(part, rect, true)) {
+      const score = rect.width * rect.height - part.length * part.width;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIndex = i;
+        bestRotated = true;
+      }
+    }
+  }
+  
+  return bestIndex >= 0 ? { index: bestIndex, rotated: bestRotated } : null;
+}
+
+// Nesting za jednu plocu - optimizirano
 function nestOnSheet(
   parts: Part[],
   settings: ProjectSettings
@@ -79,59 +166,33 @@ function nestOnSheet(
   const placed: CutPiece[] = [];
   const remaining: Part[] = [];
   
-  // Slobodni pravokutnici na ploči
+  // Slobodni pravokutnici na ploci
   let freeRects: FreeRectangle[] = [
     { x: 0, y: 0, width: settings.sheetLength, height: settings.sheetWidth },
   ];
   
   for (const part of parts) {
-    let wasPlaced = false;
+    const best = findBestRect(part, freeRects);
     
-    // Probaj smjestiti u svaki slobodni pravokutnik
-    for (let i = 0; i < freeRects.length; i++) {
-      const rect = freeRects[i];
+    if (best) {
+      const rect = freeRects[best.index];
+      const partWidth = best.rotated ? part.width : part.length;
+      const partHeight = best.rotated ? part.length : part.width;
       
-      // Probaj normalno
-      if (canFit(part, rect, false)) {
-        placed.push({
-          part,
-          x: rect.x,
-          y: rect.y,
-          rotated: false,
-        });
-        
-        // Podijeli slobodni prostor
-        const newRects = guillotineSplit(
-          rect,
-          part.length,
-          part.width
-        );
-        freeRects.splice(i, 1, ...newRects);
-        wasPlaced = true;
-        break;
-      }
+      placed.push({
+        part,
+        x: rect.x,
+        y: rect.y,
+        rotated: best.rotated,
+      });
       
-      // Probaj rotirano (90°)
-      if (canFit(part, rect, true)) {
-        placed.push({
-          part,
-          x: rect.x,
-          y: rect.y,
-          rotated: true,
-        });
-        
-        const newRects = guillotineSplit(
-          rect,
-          part.width,
-          part.length
-        );
-        freeRects.splice(i, 1, ...newRects);
-        wasPlaced = true;
-        break;
-      }
-    }
-    
-    if (!wasPlaced) {
+      // Podijeli slobodni prostor
+      const newRects = guillotineSplit(rect, partWidth, partHeight);
+      freeRects.splice(best.index, 1, ...newRects);
+      
+      // Sortiraj slobodne pravokutnike po povrsini (manji prvo za bolji fit)
+      freeRects.sort((a, b) => a.width * a.height - b.width * b.height);
+    } else {
       remaining.push(part);
     }
   }
@@ -139,7 +200,7 @@ function nestOnSheet(
   return { placed, remaining };
 }
 
-// Izračunaj postotak otpada
+// Izracunaj postotak otpada
 function calculateWaste(
   pieces: CutPiece[],
   settings: ProjectSettings
@@ -152,11 +213,11 @@ function calculateWaste(
   return ((sheetArea - usedArea) / sheetArea) * 100;
 }
 
-// Glavna funkcija za nesting
+// Glavna funkcija za nesting - optimizirana za minimalnu potrosnju ploca
 export function calculateNesting(
   parts: Part[],
   settings: ProjectSettings,
-  maxSheets: number = 10
+  maxSheets: number = 50
 ): NestingResult {
   if (parts.length === 0) {
     return {
@@ -176,7 +237,7 @@ export function calculateNesting(
     
     if (placed.length === 0) {
       // Nijedan dio nije mogao stati - preveliki dijelovi
-      console.warn('Neki dijelovi su preveliki za ploču:', remaining);
+      console.warn('Neki dijelovi su preveliki za plocu:', remaining);
       break;
     }
     
@@ -189,7 +250,7 @@ export function calculateNesting(
     remainingParts = remaining;
   }
   
-  // Izračunaj ukupnu efikasnost
+  // Izracunaj ukupnu efikasnost
   const totalSheetArea = sheets.length * settings.sheetLength * settings.sheetWidth;
   const totalUsedArea = sheets.reduce(
     (sum, sheet) =>

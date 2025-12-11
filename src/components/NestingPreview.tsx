@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Project, NestingResult } from '@/types';
 import { calculateNesting } from '@/lib/nesting';
+import { useAppSettings } from '@/hooks/useAppSettings';
 import {
   Sheet,
   SheetContent,
@@ -28,6 +29,8 @@ const COLORS = [
 ];
 
 export function NestingPreview({ project, open, onOpenChange, materialFilter }: NestingPreviewProps) {
+  const { settings: appSettings } = useAppSettings();
+  
   const partsToNest = materialFilter 
     ? project.parts.filter(p => p.material === materialFilter)
     : project.parts;
@@ -35,10 +38,11 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
   const nestingResult = useMemo<NestingResult>(() => {
     if (partsToNest.length === 0) return { sheets: [], totalSheets: 0, efficiency: 0, totalWaste: 0 };
     const result = calculateNesting(partsToNest, project.settings);
-    const pricePerSheet = partsToNest[0]?.pricePerSheet || project.settings.defaultPricePerSheet || 50;
+    const materialId = partsToNest[0]?.material;
+    const pricePerSheet = appSettings.materialPrices[materialId] || 50;
     result.totalPrice = result.totalSheets * pricePerSheet;
     return result;
-  }, [partsToNest, project.settings]);
+  }, [partsToNest, project.settings, appSettings.materialPrices]);
 
   const scale = 0.12; // Skaliranje za prikaz
   const sheetWidth = project.settings.sheetLength * scale;
@@ -70,13 +74,13 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
         <div className="grid grid-cols-3 gap-3 mb-6">
           <div className="bg-primary/10 rounded-xl p-3 text-center">
             <p className="text-2xl font-bold text-primary">{nestingResult.totalSheets}</p>
-            <p className="text-xs text-muted-foreground">Ploča potrebno</p>
+            <p className="text-xs text-muted-foreground">Ploca potrebno</p>
           </div>
           <div className="bg-success/10 rounded-xl p-3 text-center">
             <p className="text-2xl font-bold text-success">
               {nestingResult.efficiency.toFixed(1)}%
             </p>
-            <p className="text-xs text-muted-foreground">Iskorištenje</p>
+            <p className="text-xs text-muted-foreground">Iskoristenje</p>
           </div>
           <div className="bg-warning/10 rounded-xl p-3 text-center">
             <p className="text-2xl font-bold text-warning">
@@ -86,25 +90,25 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
           </div>
         </div>
 
-        {/* Prikaz ploča */}
+        {/* Prikaz ploca */}
         <div className="space-y-6">
           {nestingResult.sheets.map((sheet, sheetIndex) => (
             <div key={sheet.id} className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Ploča {sheetIndex + 1}</h3>
+                <h3 className="font-semibold">Ploca {sheetIndex + 1}</h3>
                 <span className="text-sm text-muted-foreground">
                   Otpad: {sheet.wastePercentage.toFixed(1)}%
                 </span>
               </div>
 
-              {/* SVG prikaz ploče */}
+              {/* SVG prikaz ploce */}
               <div className="overflow-x-auto pb-2">
                 <svg
                   width={sheetWidth + 20}
                   height={sheetHeight + 20}
                   className="border border-border rounded-lg bg-muted/30"
                 >
-                  {/* Pozadina ploče */}
+                  {/* Pozadina ploce */}
                   <rect
                     x={10}
                     y={10}
@@ -135,7 +139,7 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
                           strokeWidth={1}
                           rx={2}
                         />
-                        {/* Tekst ako ima mjesta */}
+                        {/* Dimenzije ako ima mjesta */}
                         {w > 30 && h > 15 && (
                           <text
                             x={x + w / 2}
@@ -146,7 +150,7 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
                             fontSize={Math.min(w / 8, 10)}
                             fontWeight="500"
                           >
-                            {piece.part.name.substring(0, 8)}
+                            {piece.part.length}x{piece.part.width}
                           </text>
                         )}
                       </g>
@@ -155,7 +159,7 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
                 </svg>
               </div>
 
-              {/* Lista dijelova na ovoj ploči */}
+              {/* Lista dijelova na ovoj ploci */}
               <div className="flex flex-wrap gap-2">
                 {sheet.pieces.map((piece, pieceIndex) => (
                   <div
@@ -166,7 +170,6 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
                       className="w-3 h-3 rounded"
                       style={{ backgroundColor: COLORS[pieceIndex % COLORS.length] }}
                     />
-                    <span className="font-medium">{piece.part.name}</span>
                     <span className="text-muted-foreground">
                       {piece.rotated ? piece.part.width : piece.part.length} x{' '}
                       {piece.rotated ? piece.part.length : piece.part.width}
@@ -188,7 +191,7 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
                   className="w-4 h-4 rounded"
                   style={{ backgroundColor: COLORS[index % COLORS.length] }}
                 />
-                <span className="truncate">{part.name}</span>
+                <span className="truncate">{part.materialName || part.material}</span>
                 <span className="text-muted-foreground ml-auto">x{part.quantity}</span>
               </div>
             ))}
