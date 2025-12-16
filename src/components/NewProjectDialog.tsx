@@ -30,12 +30,17 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       return;
     }
 
-    const project = createProject(name.trim(), description.trim() || undefined);
-    toast.success('Projekt je kreiran');
-    onOpenChange(false);
-    setName('');
-    setDescription('');
-    navigate(`/project/${project.id}`);
+    try {
+      const project = createProject(name.trim(), description.trim() || undefined);
+      toast.success('Projekt je kreiran');
+      onOpenChange(false);
+      setName('');
+      setDescription('');
+      navigate(`/project/${project.id}`);
+    } catch (err) {
+      console.error('Greška pri kreiranju projekta:', err);
+      toast.error('Greška pri kreiranju projekta');
+    }
   };
 
   const handleClose = () => {
