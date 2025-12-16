@@ -44,8 +44,16 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     setDescription('');
   };
 
+  const handleDialogOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) {
+      onOpenChange(true);
+      return;
+    }
+    handleClose();
+  };
+
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className="sm:max-w-md bg-card border-border">
         <DialogHeader>
           <DialogTitle className="text-xl text-foreground">Novi Projekt</DialogTitle>
