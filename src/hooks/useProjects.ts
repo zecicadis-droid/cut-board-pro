@@ -3,6 +3,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { Project, Part, Folder, DEFAULT_PROJECT_SETTINGS } from '@/types';
 import { useLocalStorage } from './useLocalStorage';
 
+const createId = () => globalThis.crypto?.randomUUID?.() ?? uuidv4();
+
 export function useProjects() {
   const [projects, setProjects] = useLocalStorage<Project[]>('cutmaster_projects', []);
   const [folders, setFolders] = useLocalStorage<Folder[]>('cutmaster_folders', []);
@@ -11,7 +13,7 @@ export function useProjects() {
   const createProject = useCallback(
     (name: string, description?: string, folderId?: string) => {
       const newProject: Project = {
-        id: uuidv4(),
+        id: createId(),
         name,
         description,
         createdAt: new Date().toISOString(),
@@ -64,7 +66,7 @@ export function useProjects() {
   // Dodavanje komada u projekt
   const addPart = useCallback(
     (projectId: string, part: Omit<Part, 'id'>) => {
-      const newPart: Part = { ...part, id: uuidv4() };
+      const newPart: Part = { ...part, id: createId() };
       setProjects((prev) =>
         prev.map((p) =>
           p.id === projectId
@@ -130,7 +132,7 @@ export function useProjects() {
           
           const duplicatedPart: Part = {
             ...partToDuplicate,
-            id: uuidv4(),
+            id: createId(),
           };
           
           return {
@@ -147,7 +149,7 @@ export function useProjects() {
   // Kreiranje foldera
   const createFolder = useCallback(
     (name: string, color?: string) => {
-      const newFolder: Folder = { id: uuidv4(), name, color };
+      const newFolder: Folder = { id: createId(), name, color };
       setFolders((prev) => [...prev, newFolder]);
       return newFolder;
     },
