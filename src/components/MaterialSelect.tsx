@@ -9,13 +9,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Check, Search } from 'lucide-react';
+import { Check, Search, Plus, Trash2 } from 'lucide-react';
 import {
   IVERICA_MATERIALS,
   MDF_LAK_MATERIALS,
-  MEDIJAPAN_MATERIALS,
   MaterialOption,
 } from '@/lib/materials';
+import { useAppSettings } from '@/hooks/useAppSettings';
 
 interface MaterialSelectProps {
   open: boolean;
@@ -31,6 +31,8 @@ export function MaterialSelect({
   onSelect,
 }: MaterialSelectProps) {
   const [search, setSearch] = useState('');
+  const [newMaterialName, setNewMaterialName] = useState('');
+  const { settings, addCustomMaterial, removeCustomMaterial } = useAppSettings();
 
   const filterMaterials = (materials: MaterialOption[]) => {
     if (!search.trim()) return materials;
@@ -45,6 +47,14 @@ export function MaterialSelect({
   const handleSelect = (material: MaterialOption) => {
     onSelect(material);
     onOpenChange(false);
+  };
+
+  const handleAddCustom = () => {
+    if (newMaterialName.trim()) {
+      const newMat = addCustomMaterial(newMaterialName.trim());
+      setNewMaterialName('');
+      handleSelect(newMat);
+    }
   };
 
   const MaterialItem = ({ material }: { material: MaterialOption }) => (
@@ -64,15 +74,40 @@ export function MaterialSelect({
               {material.description}
             </div>
           )}
-          <div className="text-xs text-muted-foreground mt-1">
-            Debljine: {material.thickness.join(', ')} mm
-          </div>
         </div>
         {selectedMaterial === material.id && (
           <Check className="w-5 h-5 text-primary flex-shrink-0 ml-2" />
         )}
       </div>
     </button>
+  );
+
+  const CustomMaterialItem = ({ material }: { material: MaterialOption }) => (
+    <div className="flex items-center gap-2">
+      <button
+        onClick={() => handleSelect(material)}
+        className={`flex-1 text-left p-4 rounded-xl border transition-all ${
+          selectedMaterial === material.id
+            ? 'border-primary bg-primary/10'
+            : 'border-border hover:border-primary/50 hover:bg-muted/50'
+        }`}
+      >
+        <div className="flex items-center justify-between">
+          <div className="font-semibold text-foreground">{material.name}</div>
+          {selectedMaterial === material.id && (
+            <Check className="w-5 h-5 text-primary flex-shrink-0 ml-2" />
+          )}
+        </div>
+      </button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-destructive hover:bg-destructive/10"
+        onClick={() => removeCustomMaterial(material.id)}
+      >
+        <Trash2 className="w-4 h-4" />
+      </Button>
+    </div>
   );
 
   return (
@@ -96,8 +131,8 @@ export function MaterialSelect({
         <Tabs defaultValue="iverica" className="flex-1 flex flex-col min-h-0">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="iverica">Iverica</TabsTrigger>
-            <TabsTrigger value="mdf_lak">MDF Lak</TabsTrigger>
-            <TabsTrigger value="medijapan">MDF</TabsTrigger>
+            <TabsTrigger value="mdf_lak">MDF Fronte</TabsTrigger>
+            <TabsTrigger value="custom">Vlastiti</TabsTrigger>
           </TabsList>
 
           <TabsContent value="iverica" className="flex-1 min-h-0">
@@ -130,16 +165,31 @@ export function MaterialSelect({
             </ScrollArea>
           </TabsContent>
 
-          <TabsContent value="medijapan" className="flex-1 min-h-0">
-            <ScrollArea className="h-[400px] pr-4">
+          <TabsContent value="custom" className="flex-1 min-h-0">
+            {/* Dodaj novi materijal */}
+            <div className="flex gap-2 mb-4">
+              <Input
+                placeholder="Naziv novog materijala..."
+                value={newMaterialName}
+                onChange={(e) => setNewMaterialName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleAddCustom()}
+                className="h-12 rounded-xl"
+              />
+              <Button onClick={handleAddCustom} disabled={!newMaterialName.trim()} className="h-12 px-4">
+                <Plus className="w-5 h-5" />
+              </Button>
+            </div>
+
+            <ScrollArea className="h-[340px] pr-4">
               <div className="space-y-2">
-                {filterMaterials(MEDIJAPAN_MATERIALS).map((material) => (
-                  <MaterialItem key={material.id} material={material} />
-                ))}
-                {filterMaterials(MEDIJAPAN_MATERIALS).length === 0 && (
+                {settings.customMaterials.length === 0 ? (
                   <p className="text-center text-muted-foreground py-8">
-                    Nema rezultata pretrage
+                    Nema vlastitih materijala.<br />Dodajte novi iznad.
                   </p>
+                ) : (
+                  filterMaterials(settings.customMaterials).map((material) => (
+                    <CustomMaterialItem key={material.id} material={material} />
+                  ))
                 )}
               </div>
             </ScrollArea>

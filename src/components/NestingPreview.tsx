@@ -39,7 +39,8 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
     if (partsToNest.length === 0) return { sheets: [], totalSheets: 0, efficiency: 0, totalWaste: 0 };
     const result = calculateNesting(partsToNest, project.settings);
     const materialId = partsToNest[0]?.material;
-    const pricePerSheet = appSettings.materialPrices[materialId] || 50;
+    const pricing = appSettings.materialPrices[materialId];
+    const pricePerSheet = pricing?.pricePerSheet || 50;
     result.totalPrice = result.totalSheets * pricePerSheet;
     return result;
   }, [partsToNest, project.settings, appSettings.materialPrices]);

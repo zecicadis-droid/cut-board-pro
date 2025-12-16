@@ -1,8 +1,14 @@
 import { useLocalStorage } from './useLocalStorage';
+import { MaterialOption } from '@/lib/materials';
+
+export interface MaterialPricing {
+  pricePerSheet: number;
+  pricePerSqm: number;
+}
 
 export interface AppSettings {
-  // Cijene materijala (globalne, memoriše se)
-  materialPrices: Record<string, number>;
+  // Cijene materijala (globalne, memoriše se) - nova struktura
+  materialPrices: Record<string, MaterialPricing>;
   // Cijena kant trake po dužnom metru
   edgeBandingPricePerMeter: number;
   // Default materijal
@@ -16,18 +22,36 @@ export interface AppSettings {
   // Zadnja korištena dimenzija za MDF
   mdfSheetLength: number;
   mdfSheetWidth: number;
+  // Vlastiti materijali
+  customMaterials: MaterialOption[];
+  // Dodatne postavke
+  defaultQuantity: number;
+  showPriceInList: boolean;
+  autoSaveProjects: boolean;
+  defaultEdgeBandingWidth: number; // širina kant trake u mm (0.4, 0.8, 1, 2 mm)
+  sawBladeWidth: number; // širina lista pile u mm (3-5mm) - za buduće korištenje
+  companyName: string;
+  companyPhone: string;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   materialPrices: {},
-  edgeBandingPricePerMeter: 0.50,
-  defaultMaterial: 'bijela',
-  defaultMaterialName: 'Bijela (W980)',
+  edgeBandingPricePerMeter: 0,
+  defaultMaterial: 'w980',
+  defaultMaterialName: 'W980 – Platinasta bijela',
   priceType: 'sheet',
   ivericaSheetLength: 2800,
   ivericaSheetWidth: 2070,
   mdfSheetLength: 2800,
   mdfSheetWidth: 1220,
+  customMaterials: [],
+  defaultQuantity: 1,
+  showPriceInList: true,
+  autoSaveProjects: true,
+  defaultEdgeBandingWidth: 0.8,
+  sawBladeWidth: 4,
+  companyName: '',
+  companyPhone: '',
 };
 
 export function useAppSettings() {
@@ -37,18 +61,18 @@ export function useAppSettings() {
     setSettings((prev) => ({ ...prev, ...updates }));
   };
 
-  const setMaterialPrice = (materialId: string, price: number) => {
+  const setMaterialPrice = (materialId: string, pricePerSheet: number, pricePerSqm: number) => {
     setSettings((prev) => ({
       ...prev,
       materialPrices: {
         ...prev.materialPrices,
-        [materialId]: price,
+        [materialId]: { pricePerSheet, pricePerSqm },
       },
     }));
   };
 
-  const getMaterialPrice = (materialId: string): number => {
-    return settings.materialPrices[materialId] || 0;
+  const getMaterialPrice = (materialId: string): MaterialPricing => {
+    return settings.materialPrices[materialId] || { pricePerSheet: 0, pricePerSqm: 0 };
   };
 
   const setDefaultMaterial = (materialId: string, materialName: string) => {
@@ -59,11 +83,36 @@ export function useAppSettings() {
     }));
   };
 
+  const addCustomMaterial = (name: string) => {
+    const id = `custom-${Date.now()}`;
+    const newMaterial: MaterialOption = {
+      id,
+      name,
+      category: 'custom',
+      thickness: [18],
+      isCustom: true,
+    };
+    setSettings((prev) => ({
+      ...prev,
+      customMaterials: [...prev.customMaterials, newMaterial],
+    }));
+    return newMaterial;
+  };
+
+  const removeCustomMaterial = (id: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      customMaterials: prev.customMaterials.filter((m) => m.id !== id),
+    }));
+  };
+
   return {
     settings,
     updateSettings,
     setMaterialPrice,
     getMaterialPrice,
     setDefaultMaterial,
+    addCustomMaterial,
+    removeCustomMaterial,
   };
 }
