@@ -46,21 +46,21 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md bg-card border-border">
         <DialogHeader>
-          <DialogTitle className="text-xl">Novi Projekt</DialogTitle>
+          <DialogTitle className="text-xl text-foreground">Novi Projekt</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div>
-            <Label htmlFor="project-name" className="label-workshop">
+            <Label htmlFor="project-name" className="label-workshop text-foreground">
               Naziv projekta *
             </Label>
             <Input
               id="project-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="input-workshop mt-1"
+              className="input-workshop mt-1 bg-background text-foreground"
               placeholder="npr. Kuhinja Marić"
               autoFocus
               onKeyDown={(e) => {
@@ -70,14 +70,14 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
           </div>
 
           <div>
-            <Label htmlFor="project-desc" className="label-workshop">
+            <Label htmlFor="project-desc" className="label-workshop text-foreground">
               Opis (opcionalno)
             </Label>
             <Textarea
               id="project-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 min-h-[80px] text-base rounded-xl"
+              className="mt-1 min-h-[80px] text-base rounded-xl bg-background text-foreground border-input"
               placeholder="Kratki opis projekta..."
             />
           </div>
@@ -92,7 +92,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
             Odustani
           </Button>
           <Button
-            className="flex-1 h-12 rounded-xl bg-primary text-primary-foreground"
+            className="flex-1 h-12 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
             onClick={handleCreate}
           >
             Kreiraj
