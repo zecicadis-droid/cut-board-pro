@@ -1,5 +1,6 @@
 import { Part, ProjectSettings, PriceCalculation } from '@/types';
 import { calculateNesting } from './nesting';
+import { MaterialPricing } from '@/hooks/useAppSettings';
 
 export function calculateEdgeBandingLength(parts: Part[]): number {
   let totalLength = 0;
@@ -28,7 +29,7 @@ export function calculateEdgeBandingLength(parts: Part[]): number {
 export function calculateProjectPrice(
   parts: Part[],
   settings: ProjectSettings,
-  materialPrices: Record<string, number>,
+  materialPrices: Record<string, MaterialPricing>,
   edgeBandingPricePerMeter: number,
   priceType: 'sheet' | 'sqm' = 'sheet'
 ): PriceCalculation {
@@ -52,7 +53,8 @@ export function calculateProjectPrice(
     const sheets = nestingResult.totalSheets;
     
     // Uzmi cijenu iz globalnih postavki
-    const pricePerSheet = materialPrices[materialId] || 50;
+    const pricing = materialPrices[materialId] || { pricePerSheet: 50, pricePerSqm: 10 };
+    const pricePerSheet = priceType === 'sqm' ? pricing.pricePerSqm : pricing.pricePerSheet;
     
     // Izracunaj stvarnu iskoristenu povrsinu u m2
     const usedArea = materialParts.reduce((sum, p) => sum + (p.length * p.width * p.quantity) / 1000000, 0);

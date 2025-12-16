@@ -16,7 +16,7 @@ import {
 import { useProjects } from '@/hooks/useProjects';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { calculateNesting } from '@/lib/nesting';
-import { calculateProjectPrice, MaterialPricing } from '@/lib/price-calculator';
+import { calculateProjectPrice } from '@/lib/price-calculator';
 import {
   generatePartsPDF,
   generateNestingPDF,
