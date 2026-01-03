@@ -32,6 +32,8 @@ export interface AppSettings {
   sawBladeWidth: number; // širina lista pile u mm (3-5mm) - za buduće korištenje
   companyName: string;
   companyPhone: string;
+  // Cijena rada po satu
+  laborCostPerHour: number;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -52,6 +54,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   sawBladeWidth: 4,
   companyName: '',
   companyPhone: '',
+  laborCostPerHour: 20,
 };
 
 export function useAppSettings() {
@@ -106,6 +109,14 @@ export function useAppSettings() {
     }));
   };
 
+  const setLaborCostPerHour = (cost: number) => {
+    setSettings((prev) => ({ ...prev, laborCostPerHour: cost }));
+  };
+
+  const setEdgeBandingPrice = (pricePerMeter: number) => {
+    setSettings((prev) => ({ ...prev, edgeBandingPricePerMeter: pricePerMeter }));
+  };
+
   return {
     settings,
     updateSettings,
@@ -114,5 +125,7 @@ export function useAppSettings() {
     setDefaultMaterial,
     addCustomMaterial,
     removeCustomMaterial,
+    setLaborCostPerHour,
+    setEdgeBandingPrice,
   };
 }

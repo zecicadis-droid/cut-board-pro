@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { toPng } from 'html-to-image';
 import {
   ArrowLeft,
   Plus,
@@ -12,6 +13,10 @@ import {
   Edit2,
   Layers,
   Calculator,
+  Wrench,
+  Clock,
+  Image,
+  DollarSign,
 } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
 import { useAppSettings } from '@/hooks/useAppSettings';
@@ -48,6 +53,10 @@ import {
 } from '@/components/ui/sheet';
 import { AddPartDialog } from '@/components/AddPartDialog';
 import { NestingPreview } from '@/components/NestingPreview';
+import { AdditionalCostsDialog } from '@/components/AdditionalCostsDialog';
+import { LaborCostDialog } from '@/components/LaborCostDialog';
+import { MaterialPricesDialog } from '@/components/MaterialPricesDialog';
+import { AdditionalCost } from '@/types';
 import { toast } from 'sonner';
 
 export default function ProjectDetailPage() {
@@ -62,6 +71,12 @@ export default function ProjectDetailPage() {
   const [showNesting, setShowNesting] = useState(false);
   const [selectedMaterialForNesting, setSelectedMaterialForNesting] = useState<string | null>(null);
   const [showPriceDetails, setShowPriceDetails] = useState(false);
+  const [showAdditionalCosts, setShowAdditionalCosts] = useState(false);
+  const [showLaborCost, setShowLaborCost] = useState(false);
+  const [showMaterialPrices, setShowMaterialPrices] = useState(false);
+  const [additionalCosts, setAdditionalCosts] = useState<AdditionalCost[]>([]);
+  const [laborHours, setLaborHours] = useState(0);
+  const invoiceRef = useRef<HTMLDivElement>(null);
 
   const project = id ? getProject(id) : undefined;
 
@@ -445,7 +460,7 @@ export default function ProjectDetailPage() {
 
       {/* Price Details Sheet */}
       <Sheet open={showPriceDetails} onOpenChange={setShowPriceDetails}>
-        <SheetContent side="bottom" className="h-[70vh] overflow-y-auto">
+        <SheetContent side="bottom" className="h-[85vh] overflow-y-auto">
           <SheetHeader className="mb-4">
             <SheetTitle className="flex items-center gap-2">
               <Calculator className="w-5 h-5" />
@@ -454,10 +469,24 @@ export default function ProjectDetailPage() {
           </SheetHeader>
 
           {priceCalculation && (
-            <div className="space-y-6">
+            <div ref={invoiceRef} className="space-y-6 bg-background p-4 rounded-lg">
+              {/* Zaglavlje računa */}
+              <div className="text-center pb-4 border-b">
+                <h2 className="text-xl font-bold">{project?.name}</h2>
+                <p className="text-sm text-muted-foreground">
+                  Datum: {new Date().toLocaleDateString('hr-HR')}
+                </p>
+              </div>
+
               {/* Cijene materijala */}
               <div>
-                <h3 className="font-semibold mb-3">Materijali (ploce)</h3>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-semibold">Materijali (ploče)</h3>
+                  <Button variant="ghost" size="sm" onClick={() => setShowMaterialPrices(true)}>
+                    <DollarSign className="w-4 h-4 mr-1" />
+                    Cijene
+                  </Button>
+                </div>
                 <div className="space-y-2">
                   {Object.entries(priceCalculation.materialPrices).map(([materialId, data]) => (
                     <div
@@ -467,7 +496,7 @@ export default function ProjectDetailPage() {
                       <div>
                         <p className="font-medium">{data.name}</p>
                         <p className="text-sm text-muted-foreground">
-                          {data.sheets} ploca × {data.pricePerSheet.toFixed(2)} KM
+                          {data.sheets} ploča × {data.pricePerSheet.toFixed(2)} KM
                         </p>
                       </div>
                       <p className="font-bold text-lg">{data.total.toFixed(2)} KM</p>
@@ -487,7 +516,7 @@ export default function ProjectDetailPage() {
                 <h3 className="font-semibold mb-3">Kant traka (ABS)</h3>
                 <div className="p-3 bg-muted rounded-xl">
                   <div className="flex items-center justify-between mb-2">
-                    <span>Ukupna duzina:</span>
+                    <span>Ukupna dužina:</span>
                     <span className="font-medium">
                       {(priceCalculation.edgeBandingLength / 1000).toFixed(2)} m
                     </span>
@@ -507,24 +536,137 @@ export default function ProjectDetailPage() {
                 </div>
               </div>
 
+              {/* Dodatni troškovi (okovi) */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-semibold">Okovi i pribor</h3>
+                  <Button variant="outline" size="sm" onClick={() => setShowAdditionalCosts(true)}>
+                    <Wrench className="w-4 h-4 mr-1" />
+                    Dodaj
+                  </Button>
+                </div>
+                {additionalCosts.length > 0 ? (
+                  <div className="space-y-2">
+                    {additionalCosts.map((cost) => (
+                      <div key={cost.id} className="flex items-center justify-between p-2 bg-muted rounded-lg">
+                        <span className="text-sm">{cost.name} ({cost.quantity}x)</span>
+                        <span className="font-medium">{cost.total.toFixed(2)} KM</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between items-center pt-2 border-t">
+                      <span className="font-medium">Ukupno okovi:</span>
+                      <span className="font-bold">{additionalCosts.reduce((s, c) => s + c.total, 0).toFixed(2)} KM</span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-3 bg-muted rounded-lg">
+                    Nema dodatnih troškova. Klikni "Dodaj" za šarke, ručke, vodilice...
+                  </p>
+                )}
+              </div>
+
+              {/* Rad */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-semibold">Cijena rada</h3>
+                  <Button variant="outline" size="sm" onClick={() => setShowLaborCost(true)}>
+                    <Clock className="w-4 h-4 mr-1" />
+                    Postavi
+                  </Button>
+                </div>
+                {laborHours > 0 ? (
+                  <div className="p-3 bg-muted rounded-xl">
+                    <div className="flex items-center justify-between mb-2">
+                      <span>Sati rada:</span>
+                      <span className="font-medium">{laborHours} h</span>
+                    </div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span>Cijena po satu:</span>
+                      <span className="font-medium">{appSettings.laborCostPerHour.toFixed(2)} KM/h</span>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t">
+                      <span className="font-medium">Ukupno rad:</span>
+                      <span className="font-bold">{(laborHours * appSettings.laborCostPerHour).toFixed(2)} KM</span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-3 bg-muted rounded-lg">
+                    Klikni "Postavi" za dodavanje cijene rada
+                  </p>
+                )}
+              </div>
+
               {/* Ukupno */}
               <div className="p-4 bg-primary/10 rounded-xl">
                 <div className="flex items-center justify-between">
                   <span className="text-lg font-semibold">UKUPNA CIJENA:</span>
                   <span className="text-2xl font-bold text-primary">
-                    {priceCalculation.totalPrice.toFixed(2)} KM
+                    {(
+                      priceCalculation.totalPrice + 
+                      additionalCosts.reduce((s, c) => s + c.total, 0) + 
+                      (laborHours * appSettings.laborCostPerHour)
+                    ).toFixed(2)} KM
                   </span>
                 </div>
               </div>
 
+              {/* Gumb za preuzimanje */}
+              <div className="flex gap-2">
+                <Button 
+                  className="flex-1" 
+                  onClick={async () => {
+                    if (!invoiceRef.current) return;
+                    try {
+                      const dataUrl = await toPng(invoiceRef.current, {
+                        quality: 0.95,
+                        backgroundColor: '#ffffff',
+                        pixelRatio: 2,
+                      });
+                      const link = document.createElement('a');
+                      link.download = `racun_${project?.name.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.png`;
+                      link.href = dataUrl;
+                      link.click();
+                      toast.success('Račun preuzet kao slika!');
+                    } catch (error) {
+                      toast.error('Greška prilikom preuzimanja');
+                    }
+                  }}
+                >
+                  <Image className="w-4 h-4 mr-2" />
+                  Preuzmi račun kao JPG
+                </Button>
+              </div>
+
               {/* Napomena */}
               <p className="text-sm text-muted-foreground text-center">
-                Cijene mozes promijeniti u postavkama aplikacije
+                Cijene možeš promijeniti u postavkama materijala
               </p>
             </div>
           )}
         </SheetContent>
       </Sheet>
+
+      {/* Additional Costs Dialog */}
+      <AdditionalCostsDialog
+        open={showAdditionalCosts}
+        onOpenChange={setShowAdditionalCosts}
+        costs={additionalCosts}
+        onCostsChange={setAdditionalCosts}
+      />
+
+      {/* Labor Cost Dialog */}
+      <LaborCostDialog
+        open={showLaborCost}
+        onOpenChange={setShowLaborCost}
+        laborHours={laborHours}
+        onLaborHoursChange={setLaborHours}
+      />
+
+      {/* Material Prices Dialog */}
+      <MaterialPricesDialog
+        open={showMaterialPrices}
+        onOpenChange={setShowMaterialPrices}
+      />
     </div>
   );
 }
