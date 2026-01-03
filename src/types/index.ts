@@ -26,6 +26,8 @@ export interface Project {
   isFavorite: boolean;
   folderId?: string;
   settings: ProjectSettings;
+  additionalCosts?: AdditionalCost[];
+  laborCost?: number;
 }
 
 export interface ProjectSettings {
@@ -62,11 +64,52 @@ export interface NestingResult {
   totalPrice?: number; // Ukupna cijena ploca
 }
 
+// Dodatni troškovi za pločasti namještaj
+export interface AdditionalCost {
+  id: string;
+  name: string;
+  category: AdditionalCostCategory;
+  quantity: number;
+  pricePerUnit: number;
+  total: number;
+}
+
+export type AdditionalCostCategory = 
+  | 'sarke' // Šarke
+  | 'rucke' // Ručke
+  | 'klizni_mehanizmi' // Klizni mehanizmi
+  | 'ladice' // Vodilice za ladice
+  | 'tipli' // Tipli i spojnice
+  | 'vijci' // Vijci i šarafi
+  | 'nogice' // Nogice
+  | 'police' // Nosači polica
+  | 'brave' // Brave
+  | 'softclose' // Soft close mehanizmi
+  | 'led' // LED rasvjeta
+  | 'ostalo'; // Ostalo
+
+export const ADDITIONAL_COST_CATEGORIES: { id: AdditionalCostCategory; name: string }[] = [
+  { id: 'sarke', name: 'Šarke' },
+  { id: 'rucke', name: 'Ručke' },
+  { id: 'klizni_mehanizmi', name: 'Klizni mehanizmi' },
+  { id: 'ladice', name: 'Vodilice za ladice' },
+  { id: 'tipli', name: 'Tipli i spojnice' },
+  { id: 'vijci', name: 'Vijci i šarafi' },
+  { id: 'nogice', name: 'Nogice' },
+  { id: 'police', name: 'Nosači polica' },
+  { id: 'brave', name: 'Brave' },
+  { id: 'softclose', name: 'Soft close mehanizmi' },
+  { id: 'led', name: 'LED rasvjeta' },
+  { id: 'ostalo', name: 'Ostalo' },
+];
+
 export interface PriceCalculation {
   materialPrices: Record<string, { sheets: number; pricePerSheet: number; total: number; name: string; area: number }>;
   totalMaterialPrice: number;
   edgeBandingLength: number; // u mm
   edgeBandingPrice: number;
+  additionalCostsTotal: number;
+  laborCost: number;
   totalPrice: number;
 }
 

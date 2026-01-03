@@ -97,6 +97,8 @@ export function calculateProjectPrice(
     totalMaterialPrice,
     edgeBandingLength,
     edgeBandingPrice,
+    additionalCostsTotal: 0,
+    laborCost: 0,
     totalPrice: totalMaterialPrice + edgeBandingPrice,
   };
 }
