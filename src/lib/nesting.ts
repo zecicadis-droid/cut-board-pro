@@ -23,16 +23,22 @@ function expandParts(parts: Part[]): Part[] {
 }
 
 // Sortiraj dijelove po povrsini (veci prvo - poboljsava efikasnost)
-// Zatim po duzoj dimenziji za bolje pakiranje
+// Zatim po duzoj dimenziji i omjeru za bolje pakiranje
 function sortByArea(parts: Part[]): Part[] {
   return [...parts].sort((a, b) => {
     const areaA = a.length * a.width;
     const areaB = b.length * b.width;
     if (areaB !== areaA) return areaB - areaA;
+    
     // Ako su iste povrsine, sortiraj po duzoj dimenziji
     const maxA = Math.max(a.length, a.width);
     const maxB = Math.max(b.length, b.width);
-    return maxB - maxA;
+    if (maxB !== maxA) return maxB - maxA;
+    
+    // Na kraju po omjeru (kvadratniji dijelovi prvo - lakse se pakuju)
+    const ratioA = Math.min(a.length, a.width) / Math.max(a.length, a.width);
+    const ratioB = Math.min(b.length, b.width) / Math.max(b.length, b.width);
+    return ratioB - ratioA;
   });
 }
 
@@ -122,23 +128,30 @@ function guillotineSplit(
   return newRects;
 }
 
-// Pronadi najbolji pravokutnik za dio (Best Area Fit)
+// Pronadi najbolji pravokutnik za dio (Best Short Side Fit - BSSF)
+// BSSF daje bolje rezultate od Best Area Fit za većinu slučajeva
 function findBestRect(
   part: Part,
   freeRects: FreeRectangle[]
 ): { index: number; rotated: boolean } | null {
   let bestIndex = -1;
   let bestRotated = false;
-  let bestScore = Infinity;
+  let bestShortSide = Infinity;
+  let bestLongSide = Infinity;
   
   for (let i = 0; i < freeRects.length; i++) {
     const rect = freeRects[i];
     
     // Probaj normalno
     if (canFit(part, rect, false)) {
-      const score = rect.width * rect.height - part.length * part.width;
-      if (score < bestScore) {
-        bestScore = score;
+      const leftoverX = rect.width - part.length;
+      const leftoverY = rect.height - part.width;
+      const shortSide = Math.min(leftoverX, leftoverY);
+      const longSide = Math.max(leftoverX, leftoverY);
+      
+      if (shortSide < bestShortSide || (shortSide === bestShortSide && longSide < bestLongSide)) {
+        bestShortSide = shortSide;
+        bestLongSide = longSide;
         bestIndex = i;
         bestRotated = false;
       }
@@ -146,9 +159,14 @@ function findBestRect(
     
     // Probaj rotirano
     if (canFit(part, rect, true)) {
-      const score = rect.width * rect.height - part.length * part.width;
-      if (score < bestScore) {
-        bestScore = score;
+      const leftoverX = rect.width - part.width;
+      const leftoverY = rect.height - part.length;
+      const shortSide = Math.min(leftoverX, leftoverY);
+      const longSide = Math.max(leftoverX, leftoverY);
+      
+      if (shortSide < bestShortSide || (shortSide === bestShortSide && longSide < bestLongSide)) {
+        bestShortSide = shortSide;
+        bestLongSide = longSide;
         bestIndex = i;
         bestRotated = true;
       }

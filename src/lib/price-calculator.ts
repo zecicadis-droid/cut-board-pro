@@ -8,18 +8,19 @@ export function calculateEdgeBandingLength(parts: Part[]): number {
   parts.forEach((part) => {
     const { length, width, quantity, edgeBanding } = part;
     
-    // U smijeru goda - kant se stavlja na krace strane (width dimenzija)
+    // U smijeru goda - kant se stavlja na DUŽU stranu (length dimenzija)
+    // Primjer: 6 komada x 3000mm = 18000mm (18 metara)
     if (edgeBanding?.uSmjeruGoda === 1) {
-      totalLength += width * quantity; // jedna strana
+      totalLength += length * quantity; // jedna strana
     } else if (edgeBanding?.uSmjeruGoda === 2) {
-      totalLength += width * 2 * quantity; // obje strane
+      totalLength += length * 2 * quantity; // obje strane
     }
     
-    // Kontra smijera goda - kant se stavlja na duze strane (length dimenzija)
+    // Kontra smijera goda - kant se stavlja na KRAĆU stranu (width dimenzija)
     if (edgeBanding?.kontraSmjeraGoda === 1) {
-      totalLength += length * quantity; // jedna strana
+      totalLength += width * quantity; // jedna strana
     } else if (edgeBanding?.kontraSmjeraGoda === 2) {
-      totalLength += length * 2 * quantity; // obje strane
+      totalLength += width * 2 * quantity; // obje strane
     }
   });
 
