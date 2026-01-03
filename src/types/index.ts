@@ -27,7 +27,10 @@ export interface Project {
   folderId?: string;
   settings: ProjectSettings;
   additionalCosts?: AdditionalCost[];
-  laborCost?: number;
+  laborHours?: number;
+  clientName?: string;
+  clientPhone?: string;
+  clientAddress?: string;
 }
 
 export interface ProjectSettings {

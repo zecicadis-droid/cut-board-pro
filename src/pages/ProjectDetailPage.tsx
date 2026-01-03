@@ -62,7 +62,7 @@ import { toast } from 'sonner';
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { getProject, deletePart, duplicatePart } = useProjects();
+  const { getProject, updateProject, deletePart, duplicatePart } = useProjects();
   const { settings: appSettings } = useAppSettings();
   const [showAddPart, setShowAddPart] = useState(false);
   const [editingPartId, setEditingPartId] = useState<string | null>(null);
@@ -74,11 +74,29 @@ export default function ProjectDetailPage() {
   const [showAdditionalCosts, setShowAdditionalCosts] = useState(false);
   const [showLaborCost, setShowLaborCost] = useState(false);
   const [showMaterialPrices, setShowMaterialPrices] = useState(false);
-  const [additionalCosts, setAdditionalCosts] = useState<AdditionalCost[]>([]);
-  const [laborHours, setLaborHours] = useState(0);
   const invoiceRef = useRef<HTMLDivElement>(null);
 
   const project = id ? getProject(id) : undefined;
+  
+  // Lokalne state koje se spremaju u projekt
+  const [additionalCosts, setAdditionalCosts] = useState<AdditionalCost[]>(project?.additionalCosts || []);
+  const [laborHours, setLaborHours] = useState(project?.laborHours || 0);
+  
+  // Spremi troškove u projekt kad se promijene
+  const handleAdditionalCostsChange = (costs: AdditionalCost[]) => {
+    setAdditionalCosts(costs);
+    if (id) {
+      updateProject(id, { additionalCosts: costs });
+    }
+  };
+  
+  const handleLaborHoursChange = (hours: number) => {
+    setLaborHours(hours);
+    if (id) {
+      updateProject(id, { laborHours: hours });
+    }
+  };
+
 
   // Grupiraj dijelove po materijalu
   const materialGroups = useMemo(() => {
@@ -651,7 +669,7 @@ export default function ProjectDetailPage() {
         open={showAdditionalCosts}
         onOpenChange={setShowAdditionalCosts}
         costs={additionalCosts}
-        onCostsChange={setAdditionalCosts}
+        onCostsChange={handleAdditionalCostsChange}
       />
 
       {/* Labor Cost Dialog */}
@@ -659,7 +677,7 @@ export default function ProjectDetailPage() {
         open={showLaborCost}
         onOpenChange={setShowLaborCost}
         laborHours={laborHours}
-        onLaborHoursChange={setLaborHours}
+        onLaborHoursChange={handleLaborHoursChange}
       />
 
       {/* Material Prices Dialog */}
