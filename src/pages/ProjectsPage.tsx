@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Star, Folder, Search, MoreVertical, Trash2, Edit2, LayoutGrid, Settings, DollarSign, Ruler, Building2 } from 'lucide-react';
+import { Plus, Star, Folder, Search, MoreVertical, Trash2, Edit2, LayoutGrid, Settings, DollarSign, Ruler, Building2, Box, ArrowRight } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { Button } from '@/components/ui/button';
@@ -121,6 +121,9 @@ export default function ProjectsPage() {
 
       {/* Content */}
       <main className="px-4 pb-32 max-w-4xl mx-auto">
+        <Button variant="outline" className="w-full h-auto min-h-16 mb-4 px-4 py-3 justify-between bg-card border-primary/30" onClick={() => navigate('/kitchen')}>
+          <span className="flex items-center gap-3"><Box className="w-6 h-6 text-primary" /><span className="text-left"><span className="block font-semibold">Planiranje kuhinje u 3D</span><span className="block text-xs text-muted-foreground font-normal">Kuhinja i krojna lista</span></span></span><ArrowRight className="w-5 h-5 shrink-0" />
+        </Button>
         {sortedProjects.length === 0 ? (
           <div className="text-center py-12">
             <div className="w-16 h-16 bg-secondary rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-sm">

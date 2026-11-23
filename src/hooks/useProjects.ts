@@ -11,17 +11,17 @@ export function useProjects() {
 
   // Kreiranje novog projekta
   const createProject = useCallback(
-    (name: string, description?: string, folderId?: string) => {
+    (name: string, description?: string, folderId?: string, initial?: Pick<Project, 'parts' | 'settings'>) => {
       const newProject: Project = {
         id: createId(),
         name,
         description,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        parts: [],
+        parts: initial?.parts ?? [],
         isFavorite: false,
         folderId,
-        settings: { ...DEFAULT_PROJECT_SETTINGS },
+        settings: { ...(initial?.settings ?? DEFAULT_PROJECT_SETTINGS) },
       };
       setProjects((prev) => [newProject, ...prev]);
       return newProject;

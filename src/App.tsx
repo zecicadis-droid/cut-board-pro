@@ -9,6 +9,7 @@ import ProjectDetailPage from "./pages/ProjectDetailPage";
 import ProjectSettingsPage from "./pages/ProjectSettingsPage";
 import InstallPage from "./pages/InstallPage";
 import NotFound from "./pages/NotFound";
+import KitchenPlannerPage from "./pages/KitchenPlannerPage";
 
 const queryClient = new QueryClient();
 
@@ -21,9 +22,11 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<ProjectsPage />} />
+            <Route path="/index" element={<ProjectsPage />} />
             <Route path="/project/:id" element={<ProjectDetailPage />} />
             <Route path="/project/:id/settings" element={<ProjectSettingsPage />} />
             <Route path="/install" element={<InstallPage />} />
+            <Route path="/kitchen" element={<KitchenPlannerPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
