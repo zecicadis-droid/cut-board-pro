@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planModules, generateBoards, boardsToParts, STANDARD_WIDTHS, type KitchenConfig } from './kitchen';
+import { planModules, generateBoards, boardsToParts, boardBounds, STANDARD_WIDTHS, type FurnitureKind, type KitchenConfig } from './kitchen';
 
 const config: KitchenConfig = { length: 3000, uppers: true, body: 'w980', bodyName: 'W980 – Platinasta bijela', front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' };
 
@@ -41,5 +41,63 @@ describe('Kitchen fabrication', () => {
     const boards = Array.from({ length: 6 }, (_, index) => ({ id: String(index), label: 'Sokla', role: 'front' as const, length: 3000, width: 140, thickness: 18, size: [3000, 140, 18] as [number, number, number], position: [0, 0, 0] as [number, number, number], edge: { uSmjeruGoda: 1 as const, kontraSmjeraGoda: 0 as const } }));
     const parts = boardsToParts(boards, config);
     expect(parts[0].quantity * parts[0].length * parts[0].edgeBanding.uSmjeruGoda / 1000).toBe(18);
+  });
+});
+
+describe('Furniture shapes and doors', () => {
+  it.each(['l', 'u', 'parallel'] as FurnitureKind[])('%s kitchen has distinct rotated runs with matching exported panels', kind => {
+    const next = { ...config, kind, sideLength: 2400 };
+    const boards = generateBoards(next, planModules(3000));
+    expect(boards.some(b => b.label.startsWith('B ·'))).toBe(true);
+    expect(boards.some(b => b.rotation !== 0)).toBe(true);
+    expect(boardsToParts(boards, next).reduce((sum, part) => sum + part.quantity, 0)).toBe(boards.length);
+    expect(new Set(boards.map(b => b.id)).size).toBe(boards.length);
+  });
+  it('starts an L return after the 600 mm main worktop zone', () => {
+    const boards = generateBoards({ ...config, kind: 'l', sideLength: 2400 }, []);
+    const side = boards.find(b => b.label === 'B · D1 · bočna stranica');
+    expect(side?.position[2]).toBe(609);
+    expect(side?.rotation).toBe(-Math.PI / 2);
+    expect(boards.filter(b => b.label.startsWith('C ·'))).toHaveLength(0);
+  });
+  it('adds both returns to a U kitchen', () => {
+    const boards = generateBoards({ ...config, kind: 'u', sideLength: 2400 }, []);
+    expect(boards.find(b => b.label === 'C · D1 · bočna stranica')?.position[2]).toBe(2391);
+    expect(boards.find(b => b.label === 'C · D1 · bočna stranica')?.rotation).toBe(Math.PI / 2);
+  });
+  it('leaves a 1200 mm passage between parallel worktop envelopes', () => {
+    const boards = generateBoards({ ...config, kind: 'parallel', sideLength: 2400, aisle: 1200 }, []);
+    const a = boardBounds(boards.filter(b => b.role === 'counter' && b.label.startsWith('A ·')));
+    const b = boardBounds(boards.filter(b => b.role === 'counter' && b.label.startsWith('B ·')));
+    const aFront = a.center[2] + a.size[2] / 2;
+    const bFront = b.center[2] - b.size[2] / 2;
+    expect((bFront - aFront) * 1000).toBeCloseTo(1220);
+  });
+  it.each(['closet', 'wardrobe', 'sideboard'] as FurnitureKind[])('builds a %s with actual 1200 × 2100 × 600 mm carcass dimensions', kind => {
+    const next = { ...config, kind, length: 1200, height: 2100, depth: 600, shelves: 3 };
+    const boards = generateBoards(next, []);
+    const sides = boards.filter(b => b.label === 'Bočna stranica');
+    expect(sides).toHaveLength(2);
+    expect(sides[0].size).toEqual([18, 2100, 600]);
+    expect(boards.find(b => b.label === 'Dno')?.size).toEqual([573, 18, 600]);
+    expect(boards.filter(b => b.label === 'Polica')).toHaveLength(6);
+    expect(boards.some(b => b.role === 'counter')).toBe(false);
+    expect(boardsToParts(boards, next).reduce((sum, p) => sum + p.quantity, 0)).toBe(boards.length);
+  });
+  it('assigns door hinges without assigning them to plinths or fillers', () => {
+    const boards = generateBoards({ ...config, length: 3025 }, planModules(3025));
+    expect(boards.filter(b => b.hinge)).toHaveLength(10);
+    expect(boards.filter(b => b.label.includes('Sokla') || b.label.includes('ispuna')).every(b => !b.hinge)).toBe(true);
+  });
+  it('supports zero shelves in a wardrobe', () => {
+    const boards = generateBoards({ ...config, kind: 'wardrobe', shelves: 0 }, []);
+    expect(boards.filter(b => b.label === 'Polica')).toHaveLength(0);
+    expect(boards.filter(b => b.hinge).length).toBe(5);
+  });
+  it('applies custom kitchen height and depth to the panels and worktop', () => {
+    const boards = generateBoards({ ...config, height: 800, depth: 650 }, planModules(3000));
+    expect(boards.find(b => b.label === 'D1 · bočna stranica')?.size).toEqual([18, 800, 650]);
+    expect(boards.find(b => b.role === 'counter')?.width).toBe(690);
+    expect(boards.find(b => b.role === 'counter')?.position[1]).toBe(969);
   });
 });

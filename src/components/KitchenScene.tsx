@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
-import { Color, DataTexture, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
-import type { KitchenBoard } from '@/lib/kitchen';
+import { Color, DataTexture, RepeatWrapping, RGBAFormat, SRGBColorSpace, type Group, type Texture } from 'three';
+import { boardBounds, type KitchenBoard } from '@/lib/kitchen';
 
 export interface KitchenPalette { stage: string; body: string; front: string; back: string; counter: string; floor: string; light: string; fill: string; grain: string }
-interface Props { boards: KitchenBoard[]; length: number; fronts: boolean; frontView: boolean; reset: number; palette: KitchenPalette; onReady: () => void }
+interface Props { boards: KitchenBoard[]; length: number; fronts: boolean; frontView: boolean; reset: number; palette: KitchenPalette; onReady: () => void; doorsOpen?: boolean }
 
 // Deterministic surface grain, generated locally with no external texture requests.
 function useGrain(palette: KitchenPalette) {
@@ -28,17 +28,44 @@ function useGrain(palette: KitchenPalette) {
   return texture;
 }
 
-function Drawing({ boards, length, fronts, frontView, reset, palette, onReady }: Props) {
+function Panel({ board, palette, texture, doorsOpen }: { board: KitchenBoard; palette: KitchenPalette; texture: Texture; doorsOpen: boolean }) {
+  const pivot = useRef<Group>(null);
+  const [open, setOpen] = useState(doorsOpen);
+  const { invalidate } = useThree();
+  useEffect(() => { setOpen(doorsOpen); invalidate(); }, [doorsOpen, invalidate]);
+  const side = board.hinge === 'right' ? 1 : -1;
+  const offset = board.hinge ? side * board.size[0] / 2000 : 0;
+  useFrame((_, delta) => {
+    if (!pivot.current || !board.hinge) return;
+    const target = open ? side * Math.PI / 2 : 0;
+    const distance = target - pivot.current.rotation.y;
+    if (Math.abs(distance) < 0.001) { pivot.current.rotation.y = target; return; }
+    pivot.current.rotation.y += distance * (1 - Math.exp(-12 * Math.min(delta, 0.05)));
+    invalidate();
+  });
+  return <group position={board.position.map(v => v / 1000) as [number, number, number]} rotation-y={board.rotation ?? 0}>
+    <group position-x={offset} ref={pivot}>
+      <mesh position-x={-offset} castShadow receiveShadow onClick={board.hinge ? e => { e.stopPropagation(); setOpen(v => !v); invalidate(); } : undefined}>
+        <boxGeometry args={[board.size[0] / 1000, board.size[1] / 1000, board.size[2] / 1000]} />
+        <meshStandardMaterial color={palette[board.role]} map={texture} roughness={board.role === 'counter' ? 0.45 : 0.72} />
+      </mesh>
+    </group>
+  </group>;
+}
+
+function Drawing({ boards, fronts, frontView, reset, palette, onReady, doorsOpen = false }: Props) {
   const texture = useGrain(palette);
   const { camera, size, invalidate } = useThree();
+  const bounds = useMemo(() => boardBounds(boards), [boards]);
+  const [cx, cy, cz] = bounds.center;
   const signaled = useRef(false);
   useEffect(() => {
-    const span = length / 1000;
-    camera.position.set(frontView ? 0 : span * 0.7, frontView ? 1.1 : 2.8, frontView ? 6 : span * 1.2 + 2);
-    camera.lookAt(0, 1.05, 0);
-    if ('zoom' in camera) { camera.zoom = Math.min(size.width / (span + 1.1), size.height / 3.2); camera.updateProjectionMatrix(); }
+    const span = Math.max(bounds.size[0], bounds.size[2]);
+    camera.position.set(frontView ? cx : cx + span * 0.65, frontView ? cy : cy + 2.5, cz + span * 1.2 + 3);
+    camera.lookAt(cx, cy, cz);
+    if ('zoom' in camera) { camera.zoom = Math.min(size.width / (bounds.size[0] + bounds.size[2] * 0.65 + 1.3), size.height / (bounds.size[1] + bounds.size[2] * 0.5 + 1.2)); camera.updateProjectionMatrix(); }
     invalidate();
-  }, [camera, size.width, size.height, length, frontView, reset, invalidate]);
+  }, [camera, size.width, size.height, bounds, cx, cy, cz, frontView, reset, invalidate]);
   useFrame(() => {
     if (signaled.current) return;
     signaled.current = true;
@@ -53,17 +80,12 @@ function Drawing({ boards, length, fronts, frontView, reset, palette, onReady }:
       <Lightformer intensity={1} color={palette.fill} position={[-5, 1, 1]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
     </Environment>
     <group>
-      {boards.filter(b => fronts || b.role !== 'front').map(board => <mesh key={board.id}
-        position={[board.position[0] / 1000 - length / 2000, board.position[1] / 1000, board.position[2] / 1000]}
-        castShadow receiveShadow>
-        <boxGeometry args={[board.size[0] / 1000, board.size[1] / 1000, board.size[2] / 1000]} />
-        <meshStandardMaterial color={palette[board.role]} map={texture} roughness={board.role === 'counter' ? 0.45 : 0.72} />
-      </mesh>)}
+      {boards.filter(b => fronts || b.role !== 'front').map(board => <Panel key={`${reset}-${board.id}`} board={board} palette={palette} texture={texture} doorsOpen={doorsOpen} />)}
     </group>
     <mesh rotation-x={-Math.PI / 2} position={[0, -0.015, 0]} receiveShadow>
       <planeGeometry args={[30, 20]} /><meshStandardMaterial color={palette.floor} map={texture} roughness={0.95} />
     </mesh>
-    <OrbitControls key={`${frontView}-${reset}`} makeDefault target={[0, 1.05, 0]} enableDamping={false} enablePan minZoom={30} maxZoom={450} maxPolarAngle={Math.PI / 2 - 0.02} />
+    <OrbitControls key={`${frontView}-${reset}`} makeDefault target={bounds.center} enableDamping={false} enablePan minZoom={10} maxZoom={450} maxPolarAngle={Math.PI / 2 - 0.02} />
   </>;
 }
 

@@ -27,6 +27,7 @@ const App = () => (
             <Route path="/project/:id/settings" element={<ProjectSettingsPage />} />
             <Route path="/install" element={<InstallPage />} />
             <Route path="/kitchen" element={<KitchenPlannerPage />} />
+            <Route path="/demo" element={<KitchenPlannerPage demo />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

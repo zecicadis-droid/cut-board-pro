@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Box, ChevronDown, Eye, EyeOff, FileDown, List, RotateCcw, Save, Table2 } from 'lucide-react';
+import { ArrowLeft, Box, ChevronDown, DoorOpen, DoorClosed, Eye, EyeOff, FileDown, List, RotateCcw, Save, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { MaterialSelect } from '@/components/MaterialSelect';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useProjects } from '@/hooks/useProjects';
-import { boardsToParts, generateBoards, kitchenProject, planModules, STANDARD_WIDTHS, type KitchenConfig } from '@/lib/kitchen';
+import { boardsToParts, generateBoards, isKitchen, kitchenProject, planModules, STANDARD_WIDTHS, FURNITURE_NAMES, type FurnitureKind, type KitchenConfig } from '@/lib/kitchen';
 import { exportToCSV, generatePartsPDF } from '@/lib/pdf-generator';
 import type { KitchenPalette } from '@/components/KitchenScene';
 import type { Project } from '@/types';
@@ -17,12 +17,18 @@ import { toast } from 'sonner';
 
 const KitchenScene = lazy(() => import('@/components/KitchenScene'));
 
-export default function KitchenPlannerPage() {
+export default function KitchenPlannerPage({ demo = false }: { demo?: boolean }) {
   const navigate = useNavigate();
   const { settings } = useAppSettings();
   const { createProject } = useProjects();
-  const [config, setConfig] = useState<KitchenConfig>(() => ({ length: 3000, uppers: true, body: settings.defaultMaterial, bodyName: settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' }));
+  const [config, setConfig] = useState<KitchenConfig>(() => ({ kind: 'straight', length: 3000, height: 720, depth: 560, sideLength: 2400, aisle: 1200, shelves: 3, uppers: true, body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' }));
   const [lengthInput, setLengthInput] = useState('3000');
+  const [heightInput, setHeightInput] = useState('720');
+  const [depthInput, setDepthInput] = useState('560');
+  const [sideInput, setSideInput] = useState('2400');
+  const [aisleInput, setAisleInput] = useState('1200');
+  const [shelvesInput, setShelvesInput] = useState('3');
+  const [doorsOpen, setDoorsOpen] = useState(false);
   const [modules, setModules] = useState(() => planModules(3000));
   const [materialTarget, setMaterialTarget] = useState<'body' | 'front' | null>(null);
   const [fronts, setFronts] = useState(true);
@@ -48,16 +54,35 @@ export default function KitchenPlannerPage() {
   }, [config.bodyName, config.frontName]);
   const boards = useMemo(() => generateBoards(config, modules), [config, modules]);
   const parts = useMemo(() => boardsToParts(boards, config), [boards, config]);
+  const kitchen = isKitchen(config.kind);
+  const kind = config.kind ?? 'straight';
   const usedLength = modules.reduce((sum, m) => sum + m.width, 0);
-  const filler = config.length - usedLength;
+  const filler = kitchen ? config.length - usedLength : 0;
   const area = parts.reduce((sum, p) => sum + p.length * p.width * p.quantity, 0) / 1e6;
 
   const generate = (e: React.FormEvent) => {
     e.preventDefault();
     const length = Number(lengthInput);
+    const height = Number(heightInput), depth = Number(depthInput), sideLength = Number(sideInput), aisle = Number(aisleInput), shelves = Number(shelvesInput);
     const next = planModules(length);
     if (!next.length) { setError('Unesite cijeli broj od 300 do 10.000 mm.'); return; }
-    setError(''); setConfig(previous => ({ ...previous, length })); setModules(next); setReset(value => value + 1);
+    if (!Number.isInteger(height) || height < 300 || height > (kitchen ? 1000 : 2800)) { setError(`Visina mora biti od 300 do ${kitchen ? 1000 : 2800} mm.`); return; }
+    if (!Number.isInteger(depth) || depth < 350 || depth > 800) { setError('Dubina mora biti od 350 do 800 mm.'); return; }
+    if (['l', 'u', 'parallel'].includes(kind) && (!Number.isInteger(sideLength) || sideLength < depth + 340 || sideLength > 6000)) { setError(`Dužina B mora biti od ${depth + 340} do 6000 mm.`); return; }
+    if (kind === 'u' && length < 2 * (depth + 40) + 600) { setError(`U kuhinja zahtijeva širinu A najmanje ${2 * (depth + 40) + 600} mm.`); return; }
+    if (kind === 'parallel' && (!Number.isInteger(aisle) || aisle < 900 || aisle > 2500)) { setError('Prolaz mora biti od 900 do 2500 mm.'); return; }
+    if (!kitchen && (!Number.isInteger(shelves) || shelves < 0 || shelves > 8)) { setError('Broj polica mora biti od 0 do 8 po odjeljku.'); return; }
+    setError(''); setConfig(previous => ({ ...previous, length, height, depth, sideLength, aisle, shelves })); setModules(next); setDoorsOpen(false); setReset(value => value + 1);
+  };
+  const changeKind = (value: string) => {
+    const nextKind = value as FurnitureKind;
+    const nextKitchen = isKitchen(nextKind);
+    const length = nextKitchen ? 3000 : nextKind === 'sideboard' ? 1200 : 1800;
+    const height = nextKitchen ? 720 : nextKind === 'sideboard' ? 800 : 2100;
+    const depth = nextKitchen ? 560 : nextKind === 'sideboard' ? 450 : 600;
+    setConfig(prev => ({ ...prev, kind: nextKind, length, height, depth }));
+    setLengthInput(String(length)); setHeightInput(String(height)); setDepthInput(String(depth));
+    setModules(planModules(length)); setDoorsOpen(false); setFronts(true); setError(''); setReset(v => v + 1);
   };
   const exportProject = (): Project => {
     const now = new Date().toISOString();
@@ -71,7 +96,7 @@ export default function KitchenPlannerPage() {
       const saved: Project[] = JSON.parse(localStorage.getItem('cutmaster_projects') ?? '[]');
       if (!saved.some(p => p.id === project.id && p.parts.length === parts.length)) { toast.error('Projekt nije spremljen. Provjerite slobodan prostor na uređaju.'); return; }
     } catch { toast.error('Spremanje nije dostupno na ovom uređaju.'); return; }
-    toast.success('Kuhinja je spremljena s krojnom listom.');
+    toast.success('Namještaj je spremljen s krojnom listom.');
     navigate(`/project/${project.id}`);
   };
 
@@ -79,20 +104,29 @@ export default function KitchenPlannerPage() {
     <header className="border-b border-border bg-card safe-top">
       <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
         <Button variant="ghost" size="icon" aria-label="Nazad na projekte" onClick={() => navigate('/')}><ArrowLeft className="h-5 w-5" /></Button>
-        <div className="flex-1 min-w-0"><p className="text-xs text-muted-foreground">CutMaster / Planiranje</p><h1 className="text-xl font-bold">Kuhinja u 3D</h1></div>
+        <img src="/icon-512.png" alt="" className="w-8 h-8 rounded-lg" />
+        <div className="flex-1 min-w-0"><h1 className="text-xl font-bold">{demo ? 'CutMaster' : 'Namještaj u 3D'}</h1><p className="text-xs text-muted-foreground">{demo ? 'Primjer kuhinje' : 'Planiranje i krojna lista'}</p></div>
         <Button variant="outline" size="sm" onClick={save}><Save className="h-4 w-4 mr-2" />Spremi</Button>
       </div>
     </header>
     <main className="max-w-6xl mx-auto pb-10">
       <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] border-b border-border">
         <aside className="p-4 lg:p-6 space-y-5 bg-card border-b lg:border-b-0 lg:border-r border-border">
-          <div><h2 className="font-semibold">Ravna kuhinja</h2><p className="text-sm text-muted-foreground">Donji i gornji elementi</p></div>
+          <div className="space-y-2"><Label htmlFor="furniture-kind">Vrsta namještaja</Label><Select value={kind} onValueChange={changeKind}><SelectTrigger id="furniture-kind" className="h-12"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(FURNITURE_NAMES).map(([value, name]) => <SelectItem key={value} value={value}>{name}</SelectItem>)}</SelectContent></Select></div>
           <form onSubmit={generate} className="space-y-2">
-            <Label htmlFor="kitchen-length">Ukupna dužina (mm)</Label>
-            <div className="flex gap-2"><Input id="kitchen-length" type="number" inputMode="numeric" min="300" max="10000" step="1" value={lengthInput} onChange={e => setLengthInput(e.target.value)} className="h-12 text-lg" /><Button type="submit" className="h-12 px-4"><Box className="h-4 w-4 mr-2" />Izradi</Button></div>
+            <Label htmlFor="kitchen-length">{kitchen ? 'Dužina A (mm)' : 'Širina (mm)'}</Label>
+            <Input id="kitchen-length" type="number" inputMode="numeric" min="300" max="10000" step="1" value={lengthInput} onChange={e => setLengthInput(e.target.value)} className="h-12 text-lg" />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2"><Label htmlFor="furniture-height">{kitchen ? 'Visina korpusa' : 'Visina'} (mm)</Label><Input id="furniture-height" type="number" min="300" max={kitchen ? 1000 : 2800} value={heightInput} onChange={e => setHeightInput(e.target.value)} className="h-12" /></div>
+              <div className="space-y-2"><Label htmlFor="furniture-depth">Dubina (mm)</Label><Input id="furniture-depth" type="number" min="350" max="800" value={depthInput} onChange={e => setDepthInput(e.target.value)} className="h-12" /></div>
+            </div>
+            {['l', 'u', 'parallel'].includes(kind) && <div className="space-y-2"><Label htmlFor="side-length">{kind === 'u' ? 'Dužina B i C' : 'Dužina B'} (mm)</Label><Input id="side-length" type="number" min={Number(depthInput) + 340} max="6000" value={sideInput} onChange={e => setSideInput(e.target.value)} className="h-12" /></div>}
+            {kind === 'parallel' && <div className="space-y-2"><Label htmlFor="aisle">Prolaz (mm)</Label><Input id="aisle" type="number" min="900" max="2500" value={aisleInput} onChange={e => setAisleInput(e.target.value)} className="h-12" /></div>}
+            {!kitchen && <div className="space-y-2"><Label htmlFor="shelves">Police po odjeljku</Label><Input id="shelves" type="number" min="0" max="8" value={shelvesInput} onChange={e => setShelvesInput(e.target.value)} className="h-12" /></div>}
+            <Button type="submit" className="h-12 w-full"><Box className="h-4 w-4 mr-2" />Izradi</Button>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </form>
-          <div className="flex items-center justify-between"><Label htmlFor="upper-cabinets">Gornji elementi</Label><Switch id="upper-cabinets" checked={config.uppers} onCheckedChange={uppers => setConfig(prev => ({ ...prev, uppers }))} /></div>
+          {kitchen && <div className="flex items-center justify-between"><Label htmlFor="upper-cabinets">Gornji elementi</Label><Switch id="upper-cabinets" checked={config.uppers} onCheckedChange={uppers => setConfig(prev => ({ ...prev, uppers }))} /></div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
             {(['body', 'front'] as const).map(role => <div key={role} className="space-y-2">
               <Label>{role === 'body' ? 'Materijal korpusa' : 'Materijal fronti'}</Label>
@@ -100,14 +134,14 @@ export default function KitchenPlannerPage() {
             </div>)}
           </div>
           <details className="text-sm border-t border-border pt-3"><summary className="cursor-pointer font-medium">Konstrukcija i mjere</summary><div className="text-muted-foreground mt-3 space-y-2">
-            <p>Korpus i fronte 18 mm; leđa HDF 3 mm. Donji korpus 720 × 560 mm, nogice 150 mm. Gornji korpus 720 × 320 mm, donja visina 1450 mm.</p>
-            <p>Radna ploča 38 × 600 mm; fronte s razmakom 2 mm. Širine iznad 600 mm imaju dvije fronte.</p>
+            <p>Korpus i fronte 18 mm; leđa HDF 3 mm. Fronte s razmakom 2 mm. {kitchen ? `Donji korpus ${config.height} × ${config.depth} mm, nogice 150 mm. Gornji korpus 720 × 320 mm, donja visina 1450 mm. Radna ploča 38 mm.` : `${config.length} × ${config.height} × ${config.depth} mm. Vrata na šarkama; jednaki odjeljci širine do 600 mm.`}</p>
+            {['l', 'u'].includes(kind) && <p>Ugaoni prostor je slijepi ugao bez posebnog ugaonog korpusa. B{kind === 'u' ? ' i C' : ''} uključuje dubinu reda A. Spojeve ploče i ugaone ispune prilagoditi u radionici.</p>}
             <p className="text-foreground">Idejni nacrt: prije rezanja provjerite mjere, spojeve radne ploče i okove. Uređaji, otvori za sudoper, bušenja i kant odbitak nisu obračunati. HDF i radna ploča zasebne su stavke.</p>
           </div></details>
         </aside>
-        <section className="min-w-0 flex flex-col">
+        <section className="min-w-0 flex flex-col order-first lg:order-none">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-secondary/40">
-            <span className="text-sm font-semibold">{config.length} mm <span className="font-normal text-muted-foreground">/ {modules.length} korpusa po redu</span></span>
+            <span className="text-sm font-semibold">{FURNITURE_NAMES[kind]} <span className="font-normal text-muted-foreground">· {config.length} mm</span></span>
             <div className="flex gap-1">
               <Button variant={frontView ? 'outline' : 'secondary'} size="icon" title="Perspektiva" aria-label="Perspektiva" onClick={() => setFrontView(false)}><Box className="w-4 h-4" /></Button>
               <Button variant={frontView ? 'secondary' : 'outline'} size="icon" title="Pogled sprijeda" aria-label="Pogled sprijeda" onClick={() => setFrontView(true)}><List className="w-4 h-4" /></Button>
@@ -115,19 +149,20 @@ export default function KitchenPlannerPage() {
               <Button variant="outline" size="icon" title="Vrati pogled" aria-label="Vrati pogled" onClick={() => setReset(v => v + 1)}><RotateCcw className="w-4 h-4" /></Button>
             </div>
           </div>
-          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[360px] sm:h-[440px] lg:h-[520px] min-w-0 touch-none" aria-label="3D nacrt kuhinje">
+          <div className="flex justify-between items-center gap-2 px-4 py-2 border-b border-border bg-card"><span className="text-xs text-muted-foreground">{boards.filter(b => b.hinge).length} vrata</span><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori vrata' : 'Otvori vrata'}</Button></div>
+          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[320px] sm:h-[440px] lg:h-[520px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
-              {palette && <KitchenScene boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} />}
+              {palette && <KitchenScene boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} />}
             </Suspense>
           </div>
           <div className="grid grid-cols-3 divide-x divide-border border-t border-border bg-card py-4 text-center mt-auto">
             <div><p className="font-semibold text-lg">{boards.length}</p><p className="text-xs text-muted-foreground">Komada</p></div>
             <div><p className="font-semibold text-lg">{area.toFixed(2)} m²</p><p className="text-xs text-muted-foreground">Ukupna površina</p></div>
-            <div><p className="font-semibold text-lg">{filler} mm</p><p className="text-xs text-muted-foreground">Završna ispuna</p></div>
+            <div><p className="font-semibold text-lg">{kitchen ? `${filler} mm` : config.shelves}</p><p className="text-xs text-muted-foreground">{kitchen ? 'Ispuna reda A' : 'Police po odjeljku'}</p></div>
           </div>
         </section>
       </div>
-      <section className="px-4 lg:px-6 py-5 border-b border-border">
+      {kind === 'straight' && <section className="px-4 lg:px-6 py-5 border-b border-border">
         <h2 className="font-semibold mb-3">Raspored korpusa <span className="text-muted-foreground font-normal text-sm">· slijeva nadesno</span></h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
           {modules.map((module, index) => <div key={module.id} className="min-w-0 space-y-1.5">
@@ -139,7 +174,7 @@ export default function KitchenPlannerPage() {
           </div>)}
         </div>
         {filler > 200 && <p className="mt-3 text-sm text-destructive">Ispuna je {filler} mm. Ponovo izradite raspored za optimalne širine korpusa.</p>}
-      </section>
+      </section>}
       <section className="px-4 lg:px-6 pt-6">
         <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
           <h2 className="font-semibold text-lg flex items-center gap-2"><Table2 className="h-5 w-5 text-primary" />Krojna lista <span className="text-sm font-normal text-muted-foreground">{parts.length} stavki</span></h2>
