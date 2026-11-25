@@ -9,3 +9,7 @@
 - [ ] Add opening/closing 3D doors and matching fabrication lists.
 - [ ] Add a public sample kitchen accessible from the home screen.
 - [ ] Verify calculations, public interaction, exports and project read-back.
+- [ ] Add editable modules per run: reorder, add/remove, doors, drawers, sliding fronts and appliance positions.
+- [ ] Add sink, oven, hob and fridge previews with appliance exclusions in the cut list.
+- [ ] Replace blind corners with usable corner units and connected upper cabinets.
+- [ ] Improve material realism and verify edited layouts, corner construction and mobile controls.

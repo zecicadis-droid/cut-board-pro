@@ -11,7 +11,7 @@ export function useProjects() {
 
   // Kreiranje novog projekta
   const createProject = useCallback(
-    (name: string, description?: string, folderId?: string, initial?: Pick<Project, 'parts' | 'settings'>) => {
+    (name: string, description?: string, folderId?: string, initial?: Pick<Project, 'parts' | 'settings'> & Partial<Pick<Project, 'furniturePlan'>>) => {
       const newProject: Project = {
         id: createId(),
         name,
@@ -22,6 +22,7 @@ export function useProjects() {
         isFavorite: false,
         folderId,
         settings: { ...(initial?.settings ?? DEFAULT_PROJECT_SETTINGS) },
+        furniturePlan: initial?.furniturePlan,
       };
       setProjects((prev) => [newProject, ...prev]);
       return newProject;

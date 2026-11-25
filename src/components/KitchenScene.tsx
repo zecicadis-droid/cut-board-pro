@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Color, DataTexture, RepeatWrapping, RGBAFormat, SRGBColorSpace, type Group, type Texture } from 'three';
-import { boardBounds, type KitchenBoard } from '@/lib/kitchen';
+import { RoundedBox } from '@react-three/drei';
+import { boardBounds, type KitchenBoard, type Appliance } from '@/lib/kitchen';
+import FurnitureAppliances from './FurnitureAppliances';
 
-export interface KitchenPalette { stage: string; body: string; front: string; back: string; counter: string; floor: string; light: string; fill: string; grain: string }
-interface Props { boards: KitchenBoard[]; length: number; fronts: boolean; frontView: boolean; reset: number; palette: KitchenPalette; onReady: () => void; doorsOpen?: boolean }
+export interface KitchenPalette { stage: string; body: string; front: string; back: string; counter: string; floor: string; light: string; fill: string; grain: string; metal: string; glass: string; porcelain: string }
+interface Props { boards: KitchenBoard[]; length: number; fronts: boolean; frontView: boolean; reset: number; palette: KitchenPalette; onReady: () => void; doorsOpen?: boolean; appliances?: Appliance[] }
 
 // Deterministic surface grain, generated locally with no external texture requests.
 function useGrain(palette: KitchenPalette) {
@@ -13,7 +15,7 @@ function useGrain(palette: KitchenPalette) {
     const data = new Uint8Array(128 * 128 * 4);
     const base = new Color(palette.light);
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
-      const value = 0.94 + Math.sin(x * 2.1 + Math.sin(y * 0.07) * 2) * 0.025 + ((x * 13 + y * 7) % 17) / 600;
+      const value = 0.91 + Math.sin(x * 0.4 + Math.sin(y * 0.07) * 2) * 0.045 + ((x * 13 + y * 7) % 17) / 300;
       const i = (y * 128 + x) * 4;
       data[i] = base.r * value * 255; data[i + 1] = base.g * value * 255; data[i + 2] = base.b * value * 255; data[i + 3] = 255;
     }
@@ -28,7 +30,7 @@ function useGrain(palette: KitchenPalette) {
   return texture;
 }
 
-function Panel({ board, palette, texture, doorsOpen }: { board: KitchenBoard; palette: KitchenPalette; texture: Texture; doorsOpen: boolean }) {
+function Panel({ board, palette, texture, doorsOpen, cutout }: { board: KitchenBoard; palette: KitchenPalette; texture: Texture; doorsOpen: boolean; cutout?: Appliance }) {
   const pivot = useRef<Group>(null);
   const [open, setOpen] = useState(doorsOpen);
   const { invalidate } = useThree();
@@ -36,7 +38,15 @@ function Panel({ board, palette, texture, doorsOpen }: { board: KitchenBoard; pa
   const side = board.hinge === 'right' ? 1 : -1;
   const offset = board.hinge ? side * board.size[0] / 2000 : 0;
   useFrame((_, delta) => {
-    if (!pivot.current || !board.hinge) return;
+    if (!pivot.current) return;
+    if (board.motion) {
+      const axis = board.motion === 'drawer' ? 'z' : 'x';
+      const target = open ? board.motion === 'drawer' ? 0.35 : (board.motionSign ?? 1) * board.size[0] / 1200 : 0;
+      const distance = target - pivot.current.position[axis];
+      if (Math.abs(distance) < 0.001) { pivot.current.position[axis] = target; return; }
+      pivot.current.position[axis] += distance * (1 - Math.exp(-12 * Math.min(delta, 0.05))); invalidate(); return;
+    }
+    if (!board.hinge) return;
     const target = open ? side * Math.PI / 2 : 0;
     const distance = target - pivot.current.rotation.y;
     if (Math.abs(distance) < 0.001) { pivot.current.rotation.y = target; return; }
@@ -45,15 +55,20 @@ function Panel({ board, palette, texture, doorsOpen }: { board: KitchenBoard; pa
   });
   return <group position={board.position.map(v => v / 1000) as [number, number, number]} rotation-y={board.rotation ?? 0}>
     <group position-x={offset} ref={pivot}>
-      <mesh position-x={-offset} castShadow receiveShadow onClick={board.hinge ? e => { e.stopPropagation(); setOpen(v => !v); invalidate(); } : undefined}>
-        <boxGeometry args={[board.size[0] / 1000, board.size[1] / 1000, board.size[2] / 1000]} />
-        <meshStandardMaterial color={palette[board.role]} map={texture} roughness={board.role === 'counter' ? 0.45 : 0.72} />
-      </mesh>
+      {cutout ? <group>{[
+        [board.size[0], board.size[1], (board.size[2]-cutout.size[2])/2, 0, (board.size[2]+cutout.size[2])/4],
+        [board.size[0], board.size[1], (board.size[2]-cutout.size[2])/2, 0, -(board.size[2]+cutout.size[2])/4],
+        [(board.size[0]-cutout.size[0])/2,board.size[1],cutout.size[2],(board.size[0]+cutout.size[0])/4,0],
+        [(board.size[0]-cutout.size[0])/2,board.size[1],cutout.size[2],-(board.size[0]+cutout.size[0])/4,0]
+      ].map(([w,h,d,x,z],i)=><mesh key={i} position={[x/1000,0,z/1000]} castShadow receiveShadow><boxGeometry args={[w/1000,h/1000,d/1000]}/><meshStandardMaterial color={palette.counter} map={texture} roughness={0.38}/></mesh>)}</group> : <RoundedBox args={[board.size[0] / 1000, board.size[1] / 1000, board.size[2] / 1000]} radius={0.001} smoothness={1} position-x={-offset} castShadow receiveShadow onClick={board.hinge || board.motion === 'sliding' ? e => { e.stopPropagation(); setOpen(v => !v); invalidate(); } : undefined}>
+        <meshStandardMaterial color={palette[board.role]} map={board.role === 'body' || board.role === 'back' || board.role === 'counter' ? texture : undefined} roughness={board.role === 'front' ? 0.35 : board.role === 'counter' ? 0.38 : 0.7} />
+      </RoundedBox>}
+      {board.role === 'front' && (board.hinge || board.motion) && <mesh position={[board.hinge ? -offset-side*board.size[0]/2500 : 0,0,board.size[2]/2000+0.012]}><boxGeometry args={[board.motion==='drawer'?0.12:0.012,board.motion==='drawer'?0.012:0.12,0.018]}/><meshStandardMaterial color={palette.metal} metalness={0.9} roughness={0.25}/></mesh>}
     </group>
   </group>;
 }
 
-function Drawing({ boards, fronts, frontView, reset, palette, onReady, doorsOpen = false }: Props) {
+function Drawing({ boards, fronts, frontView, reset, palette, onReady, doorsOpen = false, appliances = [] }: Props) {
   const texture = useGrain(palette);
   const { camera, size, invalidate } = useThree();
   const bounds = useMemo(() => boardBounds(boards), [boards]);
@@ -80,7 +95,8 @@ function Drawing({ boards, fronts, frontView, reset, palette, onReady, doorsOpen
       <Lightformer intensity={1} color={palette.fill} position={[-5, 1, 1]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
     </Environment>
     <group>
-      {boards.filter(b => fronts || b.role !== 'front').map(board => <Panel key={`${reset}-${board.id}`} board={board} palette={palette} texture={texture} doorsOpen={doorsOpen} />)}
+      {boards.filter(b => fronts || b.role !== 'front').map(board => <Panel key={`${reset}-${board.id}`} board={board} palette={palette} texture={texture} doorsOpen={doorsOpen} cutout={board.role==='counter' ? appliances.find(a=>a.id===board.moduleId && (a.type==='sink'||a.type==='hob')) : undefined} />)}
+      {appliances.map(a=><FurnitureAppliances key={a.id} appliance={a} palette={palette}/>)}
     </group>
     <mesh rotation-x={-Math.PI / 2} position={[0, -0.015, 0]} receiveShadow>
       <planeGeometry args={[30, 20]} /><meshStandardMaterial color={palette.floor} map={texture} roughness={0.95} />

@@ -31,6 +31,7 @@ export interface Project {
   clientName?: string;
   clientPhone?: string;
   clientAddress?: string;
+  furniturePlan?: { config: import('@/lib/kitchen').KitchenConfig; runs: import('@/lib/kitchen').FurnitureRun[] };
 }
 
 export interface ProjectSettings {

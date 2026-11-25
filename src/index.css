@@ -62,6 +62,9 @@
     --kitchen-black: #333837;
     --kitchen-grey: #a0aaa6;
     --kitchen-beige: #cdc5b5;
+    --kitchen-metal: #adb5b8;
+    --kitchen-glass: #202929;
+    --kitchen-porcelain: #f0f1ed;
     
     /* Sidebar */
     --sidebar-background: 30 20% 98%;
