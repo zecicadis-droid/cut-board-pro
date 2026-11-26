@@ -5,3 +5,6 @@
 - Use on-demand R3F rendering and local Lightformers for the kitchen viewer; mark the wrapper `data-scene-ready` after its first frame for browser checks.
 - Reuse the same planner on the public demo route with an explicit sample preset; do not store anything until the visitor chooses Save.
 - Store hinge side and run rotation on each panel; opening a rendered door never changes fabrication dimensions or exported quantities.
+- Persist editable runs and the applied furniture configuration with generated projects in the same storage write; reopening the planner must restore the saved construction.
+- Use drawFurniture for editable runs, accessible L-footprint corners and appliance envelopes; appliances are not parts, and worktop openings remain annotated rectangular stock for fabrication review.
+- Group drawer-panel motion by motionGroup so a drawer front and its box move together; individual front clicks and the global open switch share the same state.

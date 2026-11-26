@@ -17,7 +17,7 @@ export default function FurnitureLayoutEditor({ config, runs, onChange, onReset 
     [modules[index], modules[target]] = [modules[target], modules[index]];
     return { ...r, modules };
   }));
-  return <section className="px-4 lg:px-6 py-5 border-b border-border space-y-5">
+  return <section id="furniture-layout" className="px-4 lg:px-6 py-5 border-b border-border space-y-5 scroll-mt-4">
     <div className="flex flex-wrap justify-between items-center gap-3"><h2 className="font-semibold text-lg">Raspored elemenata</h2><Button variant="outline" size="sm" onClick={onReset}><RotateCcw className="w-4 h-4 mr-2" />Standardni raspored</Button></div>
     {runs.map(run => {
       const remaining = Math.round((run.length - run.modules.reduce((sum, m) => sum + m.width, 0)) * 100) / 100;

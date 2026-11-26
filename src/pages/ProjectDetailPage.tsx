@@ -264,6 +264,7 @@ export default function ProjectDetailPage() {
 
       {/* Content */}
       <main className="px-4 py-6 max-w-2xl mx-auto pb-32">
+        {project.furniturePlan && <Button variant="outline" className="w-full h-12 mb-4" onClick={() => navigate(`/kitchen?project=${project.id}`)}><Edit2 className="w-4 h-4 mr-2" />Uredi raspored u 3D</Button>}
         {/* Info kartica */}
         <div className="card-elevated p-4 mb-6">
           <div className="grid grid-cols-2 gap-4 text-sm">

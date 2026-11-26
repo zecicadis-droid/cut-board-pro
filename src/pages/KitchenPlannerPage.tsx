@@ -33,7 +33,12 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const [aisleInput, setAisleInput] = useState(String(config.aisle ?? 1200));
   const [shelvesInput, setShelvesInput] = useState(String(config.shelves ?? 3));
   const [doorsOpen, setDoorsOpen] = useState(false);
-  const [runs, setRuns] = useState<FurnitureRun[]>(() => savedPlan?.runs ?? createLayout(config));
+  const [runs, setRuns] = useState<FurnitureRun[]>(() => {
+    if (savedPlan) return savedPlan.runs;
+    const initial = createLayout(config);
+    if (demo && initial[0]) initial[0].modules = initial[0].modules.map((m,i)=>({...m, style: (['drawers','sink','oven','hob','fridge'] as const)[i] ?? 'doors', upper: i===3 ? 'none' : 'doors' }));
+    return initial;
+  });
   const [materialTarget, setMaterialTarget] = useState<'body' | 'front' | null>(null);
   const [fronts, setFronts] = useState(true);
   const [frontView, setFrontView] = useState(false);
@@ -162,7 +167,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
               <Button variant="outline" size="icon" title="Vrati pogled" aria-label="Vrati pogled" onClick={() => setReset(v => v + 1)}><RotateCcw className="w-4 h-4" /></Button>
             </div>
           </div>
-          <div className="flex justify-between items-center gap-2 px-4 py-2 border-b border-border bg-card"><span className="text-xs text-muted-foreground">{boards.filter(b => b.hinge || (b.role==='front' && b.motion)).length} fronti</span><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori fronte' : 'Otvori fronte'}</Button></div>
+          <div className="flex justify-between items-center gap-2 px-4 py-2 border-b border-border bg-card"><Button variant="ghost" size="sm" onClick={()=>document.getElementById('furniture-layout')?.scrollIntoView({block:'start'})}><List className="w-4 h-4 mr-2" />Uredi raspored</Button><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori fronte' : 'Otvori fronte'}</Button></div>
           <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[320px] sm:h-[440px] lg:h-[520px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
               {palette && <KitchenScene boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} />}
