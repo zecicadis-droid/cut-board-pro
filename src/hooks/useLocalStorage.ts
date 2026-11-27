@@ -1,20 +1,22 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { storageKey, notifyStorage } from '@/lib/workshop-storage';
 
 export function useLocalStorage<T>(key: string, initialValue: T) {
+  const initial = useRef(initialValue);
   // Čitanje iz localStorage
   const readValue = useCallback((): T => {
     if (typeof window === 'undefined') {
-      return initialValue;
+      return initial.current;
     }
 
     try {
-      const item = window.localStorage.getItem(key);
-      return item ? (JSON.parse(item) as T) : initialValue;
+      const item = window.localStorage.getItem(storageKey(key));
+      return item ? (JSON.parse(item) as T) : initial.current;
     } catch (error) {
       console.warn(`Greška pri čitanju localStorage key "${key}":`, error);
-      return initialValue;
+      return initial.current;
     }
-  }, [key, initialValue]);
+  }, [key]);
 
   const [storedValue, setStoredValue] = useState<T>(readValue);
 
@@ -22,30 +24,34 @@ export function useLocalStorage<T>(key: string, initialValue: T) {
   const setValue = useCallback(
     (value: T | ((val: T) => T)) => {
       try {
-        const valueToStore = value instanceof Function ? value(storedValue) : value;
-        setStoredValue(valueToStore);
-        
+        const valueToStore = value instanceof Function ? value(readValue()) : value;
         if (typeof window !== 'undefined') {
-          window.localStorage.setItem(key, JSON.stringify(valueToStore));
+          window.localStorage.setItem(storageKey(key), JSON.stringify(valueToStore));
+          notifyStorage(key);
         }
+        setStoredValue(valueToStore);
       } catch (error) {
         console.warn(`Greška pri spremanju localStorage key "${key}":`, error);
       }
     },
-    [key, storedValue]
+    [key, readValue]
   );
 
   // Osluškivanje promjena iz drugih tabova
   useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === key && e.newValue) {
-        setStoredValue(JSON.parse(e.newValue));
-      }
-    };
-
+    const refresh = () => setStoredValue(readValue());
+    const handleStorageChange = (e: StorageEvent) => { if (e.key === storageKey(key)) refresh(); };
+    const handleLocal = (e: Event) => { if ((e as CustomEvent).detail?.key === key) refresh(); };
     window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [key]);
+    window.addEventListener('workshop-storage', handleLocal);
+    window.addEventListener('workshop-owner', refresh);
+    refresh();
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('workshop-storage', handleLocal);
+      window.removeEventListener('workshop-owner', refresh);
+    };
+  }, [key, readValue]);
 
   return [storedValue, setValue] as const;
 }

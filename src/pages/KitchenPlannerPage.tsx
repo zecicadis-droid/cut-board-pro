@@ -15,6 +15,9 @@ import { exportToCSV, generatePartsPDF } from '@/lib/pdf-generator';
 import type { KitchenPalette } from '@/components/KitchenScene';
 import type { Project } from '@/types';
 import { toast } from 'sonner';
+import { estimateHardware, mergeHardwareCosts } from '@/lib/hardware';
+import { HardwareEstimate } from '@/components/HardwareEstimate';
+import { storageKey } from '@/lib/workshop-storage';
 
 const KitchenScene = lazy(() => import('@/components/KitchenScene'));
 
@@ -25,7 +28,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const { createProject, getProject, updateProject } = useProjects();
   const editId = demo ? null : searchParams.get('project');
   const savedPlan = editId ? getProject(editId)?.furniturePlan : undefined;
-  const [config, setConfig] = useState<KitchenConfig>(() => savedPlan?.config ?? ({ kind: 'straight', length: 3000, height: 720, depth: 560, sideLength: 2400, aisle: 1200, shelves: 3, uppers: true, body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' }));
+  const [config, setConfig] = useState<KitchenConfig>(() => savedPlan?.config ?? ({ kind: (searchParams.get('kind') && Object.keys(FURNITURE_NAMES).includes(searchParams.get('kind') ?? '') ? searchParams.get('kind') : 'straight') as FurnitureKind, ceilingHeight: 2600, length: 3000, height: 720, depth: 560, sideLength: 2400, aisle: 1200, shelves: 3, uppers: true, body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' }));
   const [lengthInput, setLengthInput] = useState(String(config.length));
   const [heightInput, setHeightInput] = useState(String(config.height ?? 720));
   const [depthInput, setDepthInput] = useState(String(config.depth ?? 560));
@@ -68,6 +71,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const kind = config.kind ?? 'straight';
   const firstRun = runs[0];
   const filler = firstRun ? Math.round(firstRun.length - firstRun.modules.reduce((sum, m) => sum + m.width, 0)) : 0;
+  const hardware = useMemo(() => estimateHardware(config,runs,settings.hardwarePrices),[config,runs,settings.hardwarePrices]);
   const area = parts.reduce((sum, p) => sum + p.length * p.width * p.quantity, 0) / 1e6;
 
   const generate = (e: React.FormEvent) => {
@@ -101,17 +105,17 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   };
   const exportProject = (): Project => {
     const now = new Date().toISOString();
-    return { ...kitchenProject(config, parts), description: 'Korpus/fronte 18 mm; HDF 3 mm; radna ploca 38 mm.', id: 'kitchen-preview', createdAt: now, updatedAt: now, isFavorite: false };
+    return { ...kitchenProject(config, parts), additionalCosts: hardware, description: 'Korpus/fronte 18 mm; HDF 3 mm; radna ploca 38 mm.', id: 'kitchen-preview', createdAt: now, updatedAt: now, isFavorite: false };
   };
   const save = () => {
     const draft = kitchenProject(config, parts);
     const furniturePlan = { config, runs };
     const existing = editId ? getProject(editId) : undefined;
-    if (existing) updateProject(existing.id, { parts, furniturePlan, description: draft.description });
-    const project = existing ?? createProject(draft.name, draft.description, undefined, { parts: draft.parts, settings: draft.settings, furniturePlan });
+    if (existing) updateProject(existing.id, { parts, furniturePlan, description: draft.description, additionalCosts: mergeHardwareCosts(existing.additionalCosts ?? [], hardware) });
+    const project = existing ?? createProject(draft.name, draft.description, undefined, { parts: draft.parts, settings: draft.settings, furniturePlan, additionalCosts: hardware });
     // The existing project storage is offline-first; verify it wrote before navigating.
     try {
-      const saved: Project[] = JSON.parse(localStorage.getItem('cutmaster_projects') ?? '[]');
+      const saved: Project[] = JSON.parse(localStorage.getItem(storageKey('cutmaster_projects')) ?? '[]');
       if (!saved.some(p => p.id === project.id && p.parts.length === parts.length)) { toast.error('Projekt nije spremljen. Provjerite slobodan prostor na uređaju.'); return; }
     } catch { toast.error('Spremanje nije dostupno na ovom uređaju.'); return; }
     toast.success('Namještaj je spremljen s krojnom listom.');
@@ -144,6 +148,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
             <Button type="submit" className="h-12 w-full"><Box className="h-4 w-4 mr-2" />Izradi</Button>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </form>
+          {kitchen && <div className="space-y-2"><Label htmlFor="ceiling-height">Visina plafona (mm)</Label><Input id="ceiling-height" type="number" min="2200" max="2800" value={config.ceilingHeight ?? 2600} onChange={e=> { const h = Number(e.target.value); if (Number.isInteger(h) && h >= 2200 && h <= 2800) setConfig(prev=>({...prev,ceilingHeight:h})); }} className="h-12" /></div>}
           {kitchen && <div className="flex items-center justify-between"><Label htmlFor="upper-cabinets">Gornji elementi</Label><Switch id="upper-cabinets" checked={config.uppers} onCheckedChange={uppers => setConfig(prev => ({ ...prev, uppers }))} /></div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
             {(['body', 'front'] as const).map(role => <div key={role} className="space-y-2">
@@ -154,7 +159,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
           <details className="text-sm border-t border-border pt-3"><summary className="cursor-pointer font-medium">Konstrukcija i mjere</summary><div className="text-muted-foreground mt-3 space-y-2">
             <p>Korpus i fronte 18 mm; leđa HDF 3 mm. Fronte s razmakom 2 mm. {kitchen ? `Donji korpus ${config.height} × ${config.depth} mm, nogice 150 mm. Gornji korpus 720 × 320 mm, donja visina 1450 mm. Radna ploča 38 mm.` : `${config.length} × ${config.height} × ${config.depth} mm. Vrata na šarkama; jednaki odjeljci širine do 600 mm.`}</p>
             {['l', 'u'].includes(kind) && <p>Ugaoni elementi {cornerSize(config)} × {cornerSize(config)} mm imaju L police i pristup s dvije strane. Gornji elementi povezani su ugaonim korpusom. Ugaone šarke i spojeve provjeriti prema odabranom okovu.</p>}
-            <p className="text-foreground">Idejni nacrt: uređaji nisu pločasti materijal. Otvori su označeni, a radna ploča navedena kao puni pravougaoni komad. Prije rezanja provjerite šablone uređaja, spojeve, vodilice, bušenja i kant odbitak. Klizni sistemi i okovi nisu uključeni.</p>
+            <p className="text-foreground">Idejni nacrt: uređaji nisu pločasti materijal. Otvori su označeni, a radna ploča navedena kao puni pravougaoni komad. Prije rezanja provjerite šablone uređaja, spojeve, vodilice, bušenja i kant odbitak. Okovi su procijenjeni zasebno; provjerite izbor prije narudžbe. Visoki elementi imaju dvije etaže fronti i soklu do poda; ostavite montažni zazor pri plafonu prema stvarnim mjerama.</p>
           </div></details>
         </aside>
         <section className="min-w-0 flex flex-col order-first lg:order-none">
@@ -182,6 +187,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
       </div>
       <FurnitureLayoutEditor config={config} runs={runs} onReset={() => { setRuns(createLayout(config)); setReset(v=>v+1); }} onChange={next => { const invalid = validateLayout(config,next); if (invalid) { toast.error(invalid); return; } setRuns(next); setDoorsOpen(false); setReset(v=>v+1); }} />
       {appliances.length > 0 && <section className="px-4 lg:px-6 py-4 border-b border-border"><h2 className="font-semibold mb-2">Uređaji i otvori</h2><ul className="text-sm text-muted-foreground space-y-1">{appliances.map(a=><li key={a.id}>{a.type==='sink'?'Sudoper':a.type==='hob'?'Ploča za kuhanje':a.type==='oven'?'Rerna':'Frižider'} · {a.size[0]} × {a.size[1]} × {a.size[2]} mm</li>)}</ul></section>}
+      <div className="px-4 lg:px-6"><HardwareEstimate costs={hardware} onApply={save} /></div>
       <section className="px-4 lg:px-6 pt-6">
         <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
           <h2 className="font-semibold text-lg flex items-center gap-2"><Table2 className="h-5 w-5 text-primary" />Krojna lista <span className="text-sm font-normal text-muted-foreground">{parts.length} stavki</span></h2>

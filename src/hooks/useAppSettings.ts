@@ -8,6 +8,7 @@ export interface MaterialPricing {
 
 export interface AppSettings {
   // Cijene materijala (globalne, memoriše se) - nova struktura
+  hardwarePrices?: Partial<Record<import('@/lib/hardware').HardwareKey, number>>;
   materialPrices: Record<string, MaterialPricing>;
   // Cijena kant trake po dužnom metru
   edgeBandingPricePerMeter: number;

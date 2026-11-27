@@ -3,6 +3,7 @@
 
 import { Part, Sheet, CutPiece, NestingResult, ProjectSettings } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
+import { getMaterialById } from './materials';
 
 interface FreeRectangle {
   x: number;
@@ -48,6 +49,7 @@ function canFit(
   rect: FreeRectangle,
   rotated: boolean
 ): boolean {
+  if (rotated && !canRotatePart(part)) return false;
   const partWidth = rotated ? part.width : part.length;
   const partHeight = rotated ? part.length : part.width;
   return partWidth <= rect.width && partHeight <= rect.height;
@@ -66,11 +68,11 @@ function guillotineSplit(
   const bottomHeight = rect.height - pieceHeight;
   
   // "Best Short Side Fit" - dijeli tako da manji ostatak ostane koristan
-  if (rightWidth > 20 && bottomHeight > 20) {
+  if (rightWidth > 0 && bottomHeight > 0) {
     // Dijeli horizontalno ili vertikalno ovisno sto je bolje
     if (rightWidth * rect.height >= pieceWidth * bottomHeight) {
       // Horizontalni rez je bolji
-      if (rightWidth > 20) {
+      if (rightWidth > 0) {
         newRects.push({
           x: rect.x + pieceWidth,
           y: rect.y,
@@ -78,7 +80,7 @@ function guillotineSplit(
           height: rect.height,
         });
       }
-      if (bottomHeight > 20) {
+      if (bottomHeight > 0) {
         newRects.push({
           x: rect.x,
           y: rect.y + pieceHeight,
@@ -88,7 +90,7 @@ function guillotineSplit(
       }
     } else {
       // Vertikalni rez je bolji
-      if (bottomHeight > 20) {
+      if (bottomHeight > 0) {
         newRects.push({
           x: rect.x,
           y: rect.y + pieceHeight,
@@ -96,7 +98,7 @@ function guillotineSplit(
           height: bottomHeight,
         });
       }
-      if (rightWidth > 20) {
+      if (rightWidth > 0) {
         newRects.push({
           x: rect.x + pieceWidth,
           y: rect.y,
@@ -107,7 +109,7 @@ function guillotineSplit(
     }
   } else {
     // Samo jedan pravokutnik je dovoljno velik
-    if (rightWidth > 20) {
+    if (rightWidth > 0) {
       newRects.push({
         x: rect.x + pieceWidth,
         y: rect.y,
@@ -115,7 +117,7 @@ function guillotineSplit(
         height: rect.height,
       });
     }
-    if (bottomHeight > 20) {
+    if (bottomHeight > 0) {
       newRects.push({
         x: rect.x,
         y: rect.y + pieceHeight,
@@ -180,7 +182,7 @@ function findBestRect(
 function nestOnSheet(
   parts: Part[],
   settings: ProjectSettings
-): { placed: CutPiece[]; remaining: Part[] } {
+): { placed: CutPiece[]; remaining: Part[]; offcuts: FreeRectangle[] } {
   const placed: CutPiece[] = [];
   const remaining: Part[] = [];
   
@@ -215,7 +217,7 @@ function nestOnSheet(
     }
   }
   
-  return { placed, remaining };
+  return { placed, remaining, offcuts: freeRects };
 }
 
 // Izracunaj postotak otpada
@@ -231,59 +233,51 @@ function calculateWaste(
   return ((sheetArea - usedArea) / sheetArea) * 100;
 }
 
-// Glavna funkcija za nesting - optimizirana za minimalnu potrosnju ploca
-export function calculateNesting(
-  parts: Part[],
-  settings: ProjectSettings,
-  maxSheets: number = 50
-): NestingResult {
-  if (parts.length === 0) {
-    return {
-      sheets: [],
-      totalSheets: 0,
-      efficiency: 0,
-      totalWaste: 0,
-    };
-  }
-  
-  // Razvij i sortiraj dijelove
-  let remainingParts = sortByArea(expandParts(parts));
+// Directional decors keep their fabrication grain axis unless explicitly overridden.
+export function canRotatePart(part: Part): boolean {
+  if (part.allowRotation !== undefined) return part.allowRotation;
+  const name = part.materialName ?? getMaterialById(part.material)?.name ?? '';
+  return !(/^h\d/i.test(part.material) || /hrast|orah|bukva|bor |breza|javor|trešnja|hikorija|fleetwood/i.test(name));
+}
+export function materialSheetSettings(material: string, settings: ProjectSettings): ProjectSettings {
+  const size = settings.materialSheetSizes?.[material];
+  if (size) return { ...settings, sheetLength: size.length, sheetWidth: size.width };
+  return getMaterialById(material)?.category === 'mdf_lak' ? { ...settings, sheetLength: 2800, sheetWidth: 1220 } : settings;
+}
+function pack(parts: Part[], settings: ProjectSettings, maxSheets: number): NestingResult {
+  let remainingParts = parts;
   const sheets: Sheet[] = [];
-  
-  while (remainingParts.length > 0 && sheets.length < maxSheets) {
-    const { placed, remaining } = nestOnSheet(remainingParts, settings);
-    
-    if (placed.length === 0) {
-      // Nijedan dio nije mogao stati - preveliki dijelovi
-      console.warn('Neki dijelovi su preveliki za plocu:', remaining);
-      break;
-    }
-    
-    sheets.push({
-      id: uuidv4(),
-      pieces: placed,
-      wastePercentage: calculateWaste(placed, settings),
-    });
-    
+  while (remainingParts.length && sheets.length < maxSheets) {
+    const { placed, remaining, offcuts } = nestOnSheet(remainingParts, settings);
+    if (!placed.length) break;
+    sheets.push({ id: uuidv4(), pieces: placed, wastePercentage: calculateWaste(placed, settings),
+      material: parts[0]?.material, sheetLength: settings.sheetLength, sheetWidth: settings.sheetWidth,
+      offcuts: offcuts.filter(r => Math.min(r.width, r.height) >= 100 && Math.max(r.width, r.height) >= 300) });
     remainingParts = remaining;
   }
-  
-  // Izracunaj ukupnu efikasnost
   const totalSheetArea = sheets.length * settings.sheetLength * settings.sheetWidth;
-  const totalUsedArea = sheets.reduce(
-    (sum, sheet) =>
-      sum +
-      sheet.pieces.reduce(
-        (pieceSum, piece) => pieceSum + piece.part.length * piece.part.width,
-        0
-      ),
-    0
-  );
-  
-  return {
-    sheets,
-    totalSheets: sheets.length,
-    efficiency: totalSheetArea > 0 ? (totalUsedArea / totalSheetArea) * 100 : 0,
-    totalWaste: totalSheetArea - totalUsedArea,
-  };
+  const used = sheets.reduce((sum, sheet) => sum + sheet.pieces.reduce((v, p) => v + p.part.length * p.part.width, 0), 0);
+  return { sheets, totalSheets: sheets.length, efficiency: totalSheetArea ? used / totalSheetArea * 100 : 0, totalWaste: totalSheetArea - used, unplaced: remainingParts };
+}
+// Try multiple deterministic orderings; never mix materials or hide unplaced pieces.
+export function calculateNesting(parts: Part[], settings: ProjectSettings, maxSheets = 50): NestingResult {
+  const groups = new Map<string, Part[]>();
+  for (const p of parts) {
+    if (!Number.isFinite(p.length) || !Number.isFinite(p.width) || p.length <= 0 || p.width <= 0 || !Number.isInteger(p.quantity) || p.quantity <= 0) throw new Error('Neispravne dimenzije ili količina dijela.');
+    groups.set(p.material, [...(groups.get(p.material) ?? []), p]);
+  }
+  const sheets: Sheet[] = [], unplaced: Part[] = [];
+  for (const [material, group] of groups) {
+    const dimensions = materialSheetSettings(material, settings);
+    if (dimensions.sheetLength <= 0 || dimensions.sheetWidth <= 0) throw new Error('Neispravne dimenzije ploče.');
+    const expanded = expandParts(group);
+    const orders = [sortByArea(expanded), [...expanded].sort((a,b) => b.length-a.length || b.width-a.width), [...expanded].sort((a,b) => b.width-a.width || b.length-a.length), [...expanded].sort((a,b) => Math.max(b.length,b.width)-Math.max(a.length,a.width) || b.length*b.width-a.length*a.width)];
+    const candidates = orders.map(order => pack(order, dimensions, Math.max(0, maxSheets - sheets.length)));
+    candidates.sort((a,b) => (a.unplaced?.length ?? 0)-(b.unplaced?.length ?? 0) || a.totalSheets-b.totalSheets || a.totalWaste-b.totalWaste);
+    const best = candidates[0];
+    if (best) { sheets.push(...best.sheets); unplaced.push(...(best.unplaced ?? [])); }
+  }
+  const stock = sheets.reduce((sum,s) => sum + (s.sheetLength ?? settings.sheetLength)*(s.sheetWidth ?? settings.sheetWidth),0);
+  const used = sheets.reduce((sum,s) => sum + s.pieces.reduce((v,p) => v + p.part.length*p.part.width,0),0);
+  return { sheets, unplaced, totalSheets: sheets.length, efficiency: stock ? used/stock*100 : 0, totalWaste: stock-used };
 }

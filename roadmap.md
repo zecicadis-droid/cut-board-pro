@@ -1,4 +1,11 @@
 # Kitchen planner
+- [ ] Add automatic hardware estimates with editable prices.
+- [ ] Improve nesting with grain locks and reusable offcuts.
+- [ ] Add private Cloud accounts and offline-aware cross-device synchronization.
+- [ ] Store user display name and private settings with automatic profile creation.
+- [ ] Add hinge selection and floor-to-ceiling kitchen units.
+- [ ] Replace home project listing with a professional dashboard and one Projects entry.
+- [ ] Verify rules, saved projects, mobile layout and signed-in synchronization.
 - [x] Generate standard straight-kitchen modules and a matching cut list.
 - [x] Add an interactive 3D view and home-screen entry.
 - [x] Export PDF/CSV and save the generated list as an existing project.

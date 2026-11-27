@@ -14,6 +14,7 @@ export interface Part {
   materialName?: string; // Puni naziv materijala
   edgeBanding: EdgeBanding;
   notes?: string;
+  allowRotation?: boolean;
 }
 
 export interface Project {
@@ -35,6 +36,7 @@ export interface Project {
 }
 
 export interface ProjectSettings {
+  materialSheetSizes?: Record<string, { length: number; width: number }>;
   sheetLength: number; // duzina standardne ploce
   sheetWidth: number; // sirina standardne ploce
   defaultMaterial: string; // Default ID materijala
@@ -58,6 +60,10 @@ export interface Sheet {
   id: string;
   pieces: CutPiece[];
   wastePercentage: number;
+  material?: string;
+  sheetLength?: number;
+  sheetWidth?: number;
+  offcuts?: { x: number; y: number; width: number; height: number }[];
 }
 
 export interface NestingResult {
@@ -65,6 +71,7 @@ export interface NestingResult {
   totalSheets: number;
   efficiency: number;
   totalWaste: number;
+  unplaced?: Part[];
   totalPrice?: number; // Ukupna cijena ploca
 }
 
