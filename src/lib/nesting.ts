@@ -134,7 +134,8 @@ function guillotineSplit(
 // BSSF daje bolje rezultate od Best Area Fit za većinu slučajeva
 function findBestRect(
   part: Part,
-  freeRects: FreeRectangle[]
+  freeRects: FreeRectangle[],
+  preferUnrotated = false
 ): { index: number; rotated: boolean } | null {
   let bestIndex = -1;
   let bestRotated = false;
@@ -160,7 +161,7 @@ function findBestRect(
     }
     
     // Probaj rotirano
-    if (canFit(part, rect, true)) {
+    if ((!preferUnrotated || !freeRects.some(r => canFit(part,r,false))) && canFit(part, rect, true)) {
       const leftoverX = rect.width - part.width;
       const leftoverY = rect.height - part.length;
       const shortSide = Math.min(leftoverX, leftoverY);
@@ -181,7 +182,8 @@ function findBestRect(
 // Nesting za jednu plocu - optimizirano
 function nestOnSheet(
   parts: Part[],
-  settings: ProjectSettings
+  settings: ProjectSettings,
+  preferUnrotated = false
 ): { placed: CutPiece[]; remaining: Part[]; offcuts: FreeRectangle[] } {
   const placed: CutPiece[] = [];
   const remaining: Part[] = [];
@@ -192,7 +194,7 @@ function nestOnSheet(
   ];
   
   for (const part of parts) {
-    const best = findBestRect(part, freeRects);
+    const best = findBestRect(part, freeRects, preferUnrotated);
     
     if (best) {
       const rect = freeRects[best.index];
@@ -244,11 +246,11 @@ export function materialSheetSettings(material: string, settings: ProjectSetting
   if (size) return { ...settings, sheetLength: size.length, sheetWidth: size.width };
   return getMaterialById(material)?.category === 'mdf_lak' ? { ...settings, sheetLength: 2800, sheetWidth: 1220 } : settings;
 }
-function pack(parts: Part[], settings: ProjectSettings, maxSheets: number): NestingResult {
+function pack(parts: Part[], settings: ProjectSettings, maxSheets: number, preferUnrotated = false): NestingResult {
   let remainingParts = parts;
   const sheets: Sheet[] = [];
   while (remainingParts.length && sheets.length < maxSheets) {
-    const { placed, remaining, offcuts } = nestOnSheet(remainingParts, settings);
+    const { placed, remaining, offcuts } = nestOnSheet(remainingParts, settings, preferUnrotated);
     if (!placed.length) break;
     sheets.push({ id: uuidv4(), pieces: placed, wastePercentage: calculateWaste(placed, settings),
       material: parts[0]?.material, sheetLength: settings.sheetLength, sheetWidth: settings.sheetWidth,
@@ -272,7 +274,7 @@ export function calculateNesting(parts: Part[], settings: ProjectSettings, maxSh
     if (dimensions.sheetLength <= 0 || dimensions.sheetWidth <= 0) throw new Error('Neispravne dimenzije ploče.');
     const expanded = expandParts(group);
     const orders = [sortByArea(expanded), [...expanded].sort((a,b) => b.length-a.length || b.width-a.width), [...expanded].sort((a,b) => b.width-a.width || b.length-a.length), [...expanded].sort((a,b) => Math.max(b.length,b.width)-Math.max(a.length,a.width) || b.length*b.width-a.length*a.width)];
-    const candidates = orders.map(order => pack(order, dimensions, Math.max(0, maxSheets - sheets.length)));
+    const candidates = orders.flatMap(order => [false,true].map(prefer => pack(order, dimensions, Math.max(0, maxSheets - sheets.length),prefer)));
     candidates.sort((a,b) => (a.unplaced?.length ?? 0)-(b.unplaced?.length ?? 0) || a.totalSheets-b.totalSheets || a.totalWaste-b.totalWaste);
     const best = candidates[0];
     if (best) { sheets.push(...best.sheets); unplaced.push(...(best.unplaced ?? [])); }

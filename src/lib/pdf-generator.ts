@@ -140,8 +140,6 @@ export function generatePartsPDF(project: Project): void {
     
     startY = (doc as any).lastAutoTable.finalY + 15;
     
-    const maxWidth = (sheet.sheetLength ?? settings.sheetLength) * scale;
-    const maxHeight = (sheet.sheetWidth ?? settings.sheetWidth) * scale;
     // Nova stranica ako treba
     if (startY > 250) {
       doc.addPage();
@@ -192,11 +190,11 @@ export function generateNestingPDF(
   
   // Crtaj svaku plocu
   let yOffset = materialName ? 46 : 40;
-  const scale = 0.08; // Skaliranje za prikaz
-  const maxWidth = settings.sheetLength * scale;
-  const maxHeight = settings.sheetWidth * scale;
+  const scale = 0.075; // Fits 2800 × 2070 mm stock and offcut captions on landscape A4.
   
   nestingResult.sheets.forEach((sheet, sheetIndex) => {
+    const maxWidth = (sheet.sheetLength ?? settings.sheetLength) * scale;
+    const maxHeight = (sheet.sheetWidth ?? settings.sheetWidth) * scale;
     // Nova stranica ako treba
     if (yOffset + maxHeight > 180) {
       doc.addPage();

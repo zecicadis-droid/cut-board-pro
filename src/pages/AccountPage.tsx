@@ -18,7 +18,8 @@ export default function AccountPage({ reset = false }: { reset?: boolean }) {
   const navigate = useNavigate(), cloud = useWorkshopCloud();
   const {projects,folders} = useProjects();
   const [mode,setMode] = useState<'login'|'signup'|'forgot'>('login'), [email,setEmail] = useState(''), [password,setPassword] = useState(''), [displayName,setDisplayName] = useState(cloud.name), [busy,setBusy] = useState(false), [message,setMessage] = useState('');
-  const [recovery,setRecovery] = useState(()=>window.location.hash.includes('type=recovery'));
+  const [recovery,setRecovery] = useState(()=>cloud.recovery || window.location.hash.includes('type=recovery'));
+  useEffect(()=> { if(cloud.recovery) setRecovery(true); },[cloud.recovery]);
   useEffect(()=>setDisplayName(cloud.name),[cloud.name]);
   useEffect(()=>{ const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY') setRecovery(true);}); return ()=>subscription.unsubscribe(); },[]);
   const submit = async (e: React.FormEvent) => {

@@ -6,11 +6,12 @@ import type { Json } from '@/integrations/supabase/types';
 
 type Meta = { revision: number; dirty: boolean };
 type Status = 'local' | 'syncing' | 'synced' | 'offline' | 'error' | 'conflict';
-type Cloud = { user: User | null; ready: boolean; status: Status; name: string; sync: () => Promise<void>; conflicts: DocumentKey[]; resolve: (choice: 'local' | 'cloud') => Promise<void>; saveName: (name: string) => Promise<void> };
+type Cloud = { user: User | null; ready: boolean; status: Status; name: string; recovery: boolean; sync: () => Promise<void>; conflicts: DocumentKey[]; resolve: (choice: 'local' | 'cloud') => Promise<void>; saveName: (name: string) => Promise<void> };
 const Context = createContext<Cloud | null>(null);
 export function useWorkshopCloud() { const ctx = useContext(Context); if (!ctx) throw new Error('Cloud context missing'); return ctx; }
 export function WorkshopCloudProvider({ children }: { children: ReactNode }) {
   const [user,setUser] = useState<User | null>(null), [ready,setReady] = useState(false), [status,setStatus] = useState<Status>('local'), [name,setName] = useState('');
+  const [recovery,setRecovery] = useState(()=>window.location.hash.includes('type=recovery'));
   const [conflicts,setConflicts] = useState<DocumentKey[]>([]);
   const current = useRef<string | null>(null), busy = useRef(false), again = useRef(false), syncRef = useRef<() => Promise<void>>(async()=>{});
   const metaKey = (id: string, key: string) => `workshop-sync:${id}:${key}`;
@@ -61,15 +62,17 @@ export function WorkshopCloudProvider({ children }: { children: ReactNode }) {
       const changed = current.current !== (next?.id ?? null);
       current.current = next?.id ?? null;
       if (changed) { setStorageOwner(current.current); setName(''); setConflicts([]); }
-      setUser(next); setReady(true);
-      if (!next) { setStatus('local'); return; }
+      setUser(next);
+      if (changed && next) setReady(false);
+      if (!next) { setStatus('local'); setReady(true); return; }
       if (changed) {
         const profile = await supabase.from('profiles').select('display_name').eq('id',next.id).maybeSingle();
         if (alive && current.current === next.id) setName(profile.data?.display_name ?? '');
       }
-      void syncRef.current();
+      await syncRef.current();
+      if (alive && current.current === next.id) setReady(true);
     };
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event,session)=> { setTimeout(()=>void apply(session?.user ?? null),0); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event,session)=> { if(event==='PASSWORD_RECOVERY') setRecovery(true); if(event==='SIGNED_OUT') setRecovery(false); setTimeout(()=>void apply(session?.user ?? null),0); });
     void supabase.auth.getUser().then(result=> { if (result.data.user) void apply(result.data.user); else if (!navigator.onLine) void supabase.auth.getSession().then(s=>apply(s.data.session?.user ?? null)); else void apply(null); });
     const onChange = (e: Event) => {
       const {key,remote} = (e as CustomEvent).detail ?? {};
@@ -106,5 +109,5 @@ export function WorkshopCloudProvider({ children }: { children: ReactNode }) {
     const {error} = await supabase.from('profiles').update({display_name:value.trim()}).eq('id',user.id);
     if (error) throw error; setName(value.trim());
   };
-  return <Context.Provider value={{user,ready,status,name,sync,conflicts,resolve,saveName}}>{ready ? <div key={user?.id ?? 'guest'}>{children}</div> : <div className="min-h-screen flex items-center justify-center bg-background text-muted-foreground">Učitavanje radionice…</div>}</Context.Provider>;
+  return <Context.Provider value={{user,ready,status,name,recovery,sync,conflicts,resolve,saveName}}>{ready ? <div key={user?.id ?? 'guest'}>{children}</div> : <div className="min-h-screen flex items-center justify-center bg-background text-muted-foreground">Učitavanje radionice…</div>}</Context.Provider>;
 }
