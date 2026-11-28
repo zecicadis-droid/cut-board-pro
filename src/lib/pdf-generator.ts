@@ -140,6 +140,8 @@ export function generatePartsPDF(project: Project): void {
     
     startY = (doc as any).lastAutoTable.finalY + 15;
     
+    const maxWidth = (sheet.sheetLength ?? settings.sheetLength) * scale;
+    const maxHeight = (sheet.sheetWidth ?? settings.sheetWidth) * scale;
     // Nova stranica ako treba
     if (startY > 250) {
       doc.addPage();
@@ -209,7 +211,7 @@ export function generateNestingPDF(
     // Naslov ploce
     doc.setFontSize(9);
     doc.text(
-      sanitizeText(`Ploca ${sheetIndex + 1} - Otpad: ${sheet.wastePercentage.toFixed(1)}%`),
+      sanitizeText(`Ploca ${sheetIndex + 1} (${sheet.sheetLength ?? settings.sheetLength}x${sheet.sheetWidth ?? settings.sheetWidth} mm) - Otpad: ${sheet.wastePercentage.toFixed(1)}%`),
       14,
       yOffset - 2
     );
@@ -246,6 +248,11 @@ export function generateNestingPDF(
       }
     });
     
+    if (sheet.offcuts?.length) {
+      doc.setFontSize(7);
+      const text = 'Upotrebljivi ostaci (mm): ' + sheet.offcuts.map(r=>`${r.width}x${r.height}`).join(', ');
+      doc.text(doc.splitTextToSize(sanitizeText(text), 260),14,yOffset + maxHeight + 5);
+    }
     yOffset += maxHeight + 20;
   });
   
@@ -253,6 +260,7 @@ export function generateNestingPDF(
   doc.addPage();
   doc.setFontSize(14);
   doc.text('Legenda dijelova', 14, 20);
+  if (nestingResult.unplaced?.length) { doc.setFontSize(9); doc.text(sanitizeText(`UPOZORENJE: ${nestingResult.unplaced.length} komada nije stalo. Plan nije potpun.`),14,27); }
   
   // Filtriraj dijelove po materijalu ako je specificirano
   const partsForLegend = materialName 

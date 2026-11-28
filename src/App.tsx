@@ -11,6 +11,9 @@ import InstallPage from "./pages/InstallPage";
 import NotFound from "./pages/NotFound";
 import KitchenPlannerPage from "./pages/KitchenPlannerPage";
 
+import AccountPage from "./pages/AccountPage";
+import { WorkshopCloudProvider } from "./contexts/WorkshopCloud";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -19,18 +22,23 @@ const App = () => (
       <TooltipProvider>
         <Toaster />
         <Sonner position="top-center" />
+        <WorkshopCloudProvider>
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<ProjectsPage />} />
             <Route path="/index" element={<ProjectsPage />} />
             <Route path="/project/:id" element={<ProjectDetailPage />} />
             <Route path="/project/:id/settings" element={<ProjectSettingsPage />} />
+            <Route path="/projects" element={<ProjectsPage listing />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/reset-password" element={<AccountPage reset />} />
             <Route path="/install" element={<InstallPage />} />
             <Route path="/kitchen" element={<KitchenPlannerPage />} />
             <Route path="/demo" element={<KitchenPlannerPage demo />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
+        </WorkshopCloudProvider>
       </TooltipProvider>
     </QueryClientProvider>
   </ErrorBoundary>

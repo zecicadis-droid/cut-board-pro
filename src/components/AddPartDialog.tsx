@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { canRotatePart } from '@/lib/nesting';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ChevronRight } from 'lucide-react';
@@ -41,6 +43,7 @@ export function AddPartDialog({
   const [edgeBanding, setEdgeBanding] = useState<EdgeBanding>(DEFAULT_EDGE_BANDING);
   const [material, setMaterial] = useState('');
   const [materialName, setMaterialName] = useState('');
+  const [allowRotation,setAllowRotation] = useState(true);
   const [showMaterialSelect, setShowMaterialSelect] = useState(false);
 
   // Popuni formu ako uredujemo postojeci dio
@@ -55,6 +58,7 @@ export function AddPartDialog({
         setEdgeBanding(part.edgeBanding || DEFAULT_EDGE_BANDING);
         setMaterial(part.material);
         setMaterialName(part.materialName || '');
+        setAllowRotation(canRotatePart(part));
       }
     } else {
       // Reset forme za novi dio - koristi globalni default materijal
@@ -65,12 +69,14 @@ export function AddPartDialog({
       setEdgeBanding(DEFAULT_EDGE_BANDING);
       setMaterial(appSettings.defaultMaterial);
       setMaterialName(appSettings.defaultMaterialName);
+      setAllowRotation(canRotatePart({material:appSettings.defaultMaterial,materialName:appSettings.defaultMaterialName} as Part));
     }
   }, [editPartId, project, open, appSettings.defaultMaterial, appSettings.defaultMaterialName]);
 
   const handleMaterialSelect = (mat: MaterialOption) => {
     setMaterial(mat.id);
     setMaterialName(mat.name);
+    setAllowRotation(canRotatePart({material:mat.id,materialName:mat.name} as Part));
     // Memorisi kao default za buducnost
     setDefaultMaterial(mat.id, mat.name);
   };
@@ -108,6 +114,7 @@ export function AddPartDialog({
       edgeBanding: edgeBanding,
       material: material,
       materialName: materialName,
+      allowRotation,
     };
 
     if (editPartId) {
@@ -204,6 +211,7 @@ export function AddPartDialog({
               </div>
             </div>
 
+            <div className="flex items-center justify-between gap-3"><Label htmlFor="allow-rotation">Slobodna rotacija pri rezanju</Label><Switch id="allow-rotation" checked={allowRotation} onCheckedChange={setAllowRotation}/></div>
             {/* Kant - direktno ispod dimenzija */}
             <div className="space-y-3">
               <Label className="label-workshop text-base font-semibold">

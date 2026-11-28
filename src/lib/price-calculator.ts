@@ -1,5 +1,5 @@
 import { Part, ProjectSettings, PriceCalculation } from '@/types';
-import { calculateNesting } from './nesting';
+import { calculateNesting, materialSheetSettings } from './nesting';
 import { MaterialPricing } from '@/hooks/useAppSettings';
 
 export function calculateEdgeBandingLength(parts: Part[]): number {
@@ -46,37 +46,18 @@ export function calculateProjectPrice(
   const calculatedMaterialPrices: PriceCalculation['materialPrices'] = {};
   let totalMaterialPrice = 0;
 
-  // Povrsina jedne ploce u m2
-  const sheetAreaM2 = (settings.sheetLength * settings.sheetWidth) / 1000000;
-
   Object.entries(materialGroups).forEach(([materialId, materialParts]) => {
     const nestingResult = calculateNesting(materialParts, settings);
     const sheets = nestingResult.totalSheets;
-    
-    // Uzmi cijenu iz globalnih postavki
-    const pricing = materialPrices[materialId] || { pricePerSheet: 50, pricePerSqm: 10 };
-    const pricePerSheet = priceType === 'sqm' ? pricing.pricePerSqm : pricing.pricePerSheet;
-    
-    // Izracunaj stvarnu iskoristenu povrsinu u m2
-    const usedArea = materialParts.reduce((sum, p) => sum + (p.length * p.width * p.quantity) / 1000000, 0);
-    const totalSheetArea = sheets * sheetAreaM2;
-    
-    let total: number;
-    if (priceType === 'sqm') {
-      // Cijena po m2
-      // Ako se koristi cijela ploca (ili vise), racunaj po ploci
-      if (sheets >= 1 && usedArea >= sheetAreaM2 * 0.9) {
-        total = sheets * pricePerSheet;
-      } else {
-        // Racunaj po m2
-        const pricePerM2 = pricePerSheet / sheetAreaM2;
-        total = usedArea * pricePerM2;
-      }
-    } else {
-      // Cijena po ploci
-      total = sheets * pricePerSheet;
-    }
-    
+    const dimensions = materialSheetSettings(materialId, settings);
+    const sheetAreaM2 = dimensions.sheetLength * dimensions.sheetWidth / 1000000;
+    const pricing = materialPrices[materialId] || { pricePerSheet: 0, pricePerSqm: 0 };
+    const pricePerSheet = pricing.pricePerSheet;
+    const usedArea = materialParts.reduce((sum,p)=>sum+p.length*p.width*p.quantity/1000000,0);
+    // Charge complete sheet-area units at sheet price, the remaining area at the independent m² price.
+    const whole = Math.floor((usedArea + 1e-9) / sheetAreaM2);
+    const remainder = Math.max(0,usedArea-whole*sheetAreaM2);
+    const total = priceType === 'sheet' ? sheets * pricing.pricePerSheet : whole * pricing.pricePerSheet + remainder * pricing.pricePerSqm;
     calculatedMaterialPrices[materialId] = {
       sheets,
       pricePerSheet,

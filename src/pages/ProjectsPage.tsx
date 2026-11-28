@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Star, Folder, Search, MoreVertical, Trash2, Edit2, LayoutGrid, Settings, DollarSign, Ruler, Building2, Box, ArrowRight } from 'lucide-react';
+import { Plus, Star, Folder, Cloud, Hammer, Wrench, MoreVertical, Trash2, Edit2, LayoutGrid, Settings, DollarSign, Ruler, Building2, Box, ArrowRight } from 'lucide-react';
 import { useProjects } from '@/hooks/useProjects';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { Button } from '@/components/ui/button';
@@ -33,30 +33,25 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NewProjectDialog } from '@/components/NewProjectDialog';
 import { AdBanner } from '@/components/AdBanner';
 import { BottomTabBar } from '@/components/BottomTabBar';
-import { getAllMaterialsFlat } from '@/lib/materials';
+import { MaterialPricesDialog } from '@/components/MaterialPricesDialog';
+import { useWorkshopCloud } from '@/contexts/WorkshopCloud';
+import { SYNC_LABELS } from './AccountPage';
+import { HARDWARE_NAMES, type HardwareKey } from '@/lib/hardware';
 
-export default function ProjectsPage() {
+export default function ProjectsPage({ listing = false }: { listing?: boolean }) {
   const navigate = useNavigate();
   const { projects, toggleFavorite, deleteProject } = useProjects();
   const { settings: appSettings, updateSettings, setMaterialPrice } = useAppSettings();
-  const [searchQuery, setSearchQuery] = useState('');
+  const cloud = useWorkshopCloud();
+  const [showPrices,setShowPrices] = useState(false);
+  const [settingsTab,setSettingsTab] = useState('prices');
   const [showNewProject, setShowNewProject] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
-  const allMaterials = getAllMaterialsFlat();
-
-  const filteredProjects = projects.filter((p) =>
-    p.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const sortedProjects = [...filteredProjects].sort((a, b) => {
-    if (a.isFavorite && !b.isFavorite) return -1;
-    if (!a.isFavorite && b.isFavorite) return 1;
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-  });
-
+  const sortedProjects = [...projects].sort((a,b) => Number(b.isFavorite)-Number(a.isFavorite) || new Date(b.updatedAt).getTime()-new Date(a.updatedAt).getTime());
+  const openSettings = (tab: string) => { setSettingsTab(tab); setShowSettings(true); };
   const handleDeleteConfirm = () => {
     if (projectToDelete) {
       deleteProject(projectToDelete);
@@ -82,7 +77,7 @@ export default function ProjectsPage() {
             <div className="flex items-center gap-3">
               <img src="/icon-512.png" alt="CutMaster" className="w-10 h-10 rounded-xl shadow-md" />
               <div>
-                <h1 className="text-xl font-bold text-primary-foreground tracking-tight">CutMaster</h1>
+                <h1 className="text-xl font-bold text-primary-foreground tracking-normal">CutMaster</h1>
                 <p className="text-xs text-primary-foreground/70 font-medium">Lista Rezova</p>
               </div>
             </div>
@@ -90,7 +85,7 @@ export default function ProjectsPage() {
               variant="ghost" 
               size="icon" 
               className="text-primary-foreground"
-              onClick={() => setShowSettings(true)}
+              aria-label="Postavke aplikacije" onClick={() => openSettings('general')}
             >
               <Settings className="w-5 h-5" />
             </Button>
@@ -98,45 +93,36 @@ export default function ProjectsPage() {
         </div>
       </header>
 
-      {/* Search */}
-      <div className="px-4 py-3 max-w-4xl mx-auto">
-        <div className="search-modern">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-graphite/60" />
-            <Input
-              type="text"
-              placeholder="Pretrazi projekte..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-12 h-12 text-base rounded-2xl border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
-            />
+      <main className="px-4 pt-5 pb-28 max-w-4xl mx-auto">
+        {!listing ? <>
+          <div className="flex justify-between items-start gap-3 mb-5"><div><p className="text-xs text-muted-foreground font-medium uppercase">CutMaster · radni prostor</p><h2 className="text-2xl font-bold mt-1">{cloud.name ? `Radionica · ${cloud.name}` : 'Moja radionica'}</h2></div><Button variant="ghost" size="icon" title="Korisnički račun" aria-label="Korisnički račun" onClick={()=>navigate('/account')}><Cloud className="w-5 h-5"/></Button></div>
+          <Button variant="outline" className="w-full h-auto min-h-20 p-4 justify-between bg-card border-primary/30 rounded-lg mb-5" onClick={()=>navigate('/projects')}><span className="flex items-center gap-3"><Folder className="w-6 h-6 text-primary"/><span className="text-left"><span className="block font-semibold text-lg">Projekti</span><span className="block text-xs text-muted-foreground font-normal">{projects.length} spremljeno · {projects.filter(p=>p.isFavorite).length} favorita</span></span></span><ArrowRight/></Button>
+          <div className="flex justify-between items-center mb-3"><h3 className="font-semibold">Nova izrada</h3><span className="text-xs text-muted-foreground">Mjere · 3D · krojna lista</span></div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            {[{label:'Kuhinja',sub:'Ravna · L · U · paralelna',kind:'straight',icon:Box},{label:'Plakar',sub:'Police i klizna vrata',kind:'closet',icon:LayoutGrid},{label:'Ormar',sub:'Vrata i odjeljci',kind:'wardrobe',icon:Building2},{label:'Komoda',sub:'Ladice i fronte',kind:'sideboard',icon:Hammer}].map(item=><Button key={item.kind} variant="outline" className="h-auto min-h-28 p-3 bg-card rounded-lg flex-col items-start justify-between whitespace-normal text-left" onClick={()=>navigate(`/kitchen?kind=${item.kind}`)}><item.icon className="text-primary w-5 h-5"/><span><span className="block font-semibold">{item.label}</span><span className="block text-xs text-muted-foreground font-normal mt-1">{item.sub}</span></span></Button>)}
           </div>
-        </div>
-      </div>
-
-      {/* Ad Banner */}
-      <div className="px-4 pb-3 max-w-4xl mx-auto">
-        <AdBanner />
-      </div>
-
-      {/* Content */}
-      <main className="px-4 pb-32 max-w-4xl mx-auto">
-        <Button variant="outline" className="w-full h-auto min-h-16 mb-4 px-4 py-3 justify-between bg-card border-primary/30" onClick={() => navigate('/kitchen')}>
-          <span className="flex items-center gap-3"><Box className="w-6 h-6 text-primary" /><span className="text-left"><span className="block font-semibold">Namještaj u 3D</span><span className="block text-xs text-muted-foreground font-normal">Kuhinje · plakari · ormari · komode</span></span></span><ArrowRight className="w-5 h-5 shrink-0" />
-        </Button>
-        <Button variant="secondary" className="w-full min-h-12 mb-4 justify-between" onClick={() => navigate('/demo')}><span className="flex items-center gap-2"><Box className="w-4 h-4" />Isprobaj primjer kuhinje</span><ArrowRight className="w-4 h-4" /></Button>
+          <h3 className="font-semibold mb-3">Alati radionice</h3><div className="grid sm:grid-cols-2 gap-x-5 mb-5">
+            <Button variant="ghost" className="h-14 justify-between border-b border-border rounded-none" onClick={()=>setShowNewProject(true)}><span className="flex gap-3 items-center"><Plus/>Nova krojna lista</span><ArrowRight/></Button>
+            <Button variant="ghost" className="h-14 justify-between border-b border-border rounded-none" onClick={()=>setShowPrices(true)}><span className="flex gap-3 items-center"><DollarSign/>Cijene materijala</span><ArrowRight/></Button>
+            <Button variant="ghost" className="h-14 justify-between border-b border-border rounded-none" onClick={()=>openSettings('hardware')}><span className="flex gap-3 items-center"><Wrench/>Okovi i rad</span><ArrowRight/></Button>
+            <Button variant="ghost" className="h-14 justify-between border-b border-border rounded-none" onClick={()=>openSettings('dimensions')}><span className="flex gap-3 items-center"><Ruler/>Dimenzije ploča</span><ArrowRight/></Button>
+          </div>
+          <Button variant="secondary" className="w-full h-auto min-h-14 py-3 justify-between whitespace-normal text-left mb-5" onClick={()=>navigate('/account')}><span className="flex items-center gap-3"><Cloud/><span><span className="block font-medium">{cloud.user?'Moj račun':'Prijava i sinhronizacija'}</span><span className="block text-xs text-muted-foreground font-normal">{SYNC_LABELS[cloud.status]}</span></span></span><ArrowRight/></Button>
+          <AdBanner/>
+        </> : <>
+          <div className="flex justify-between items-center mb-5"><h2 className="text-2xl font-bold">Projekti</h2><Button onClick={()=>setShowNewProject(true)}><Plus/>Novi projekt</Button></div>
         {sortedProjects.length === 0 ? (
           <div className="text-center py-12">
             <div className="w-16 h-16 bg-secondary rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-sm">
               <Folder className="w-8 h-8 text-muted-foreground" />
             </div>
             <h2 className="text-lg font-semibold text-foreground mb-1">
-              {searchQuery ? 'Nema rezultata' : 'Nema projekata'}
+              Nema projekata
             </h2>
             <p className="text-sm text-muted-foreground mb-6">
-              {searchQuery ? 'Pokusaj sa drugim pojmom' : 'Kreiraj svoj prvi projekt za pocetak'}
+              Kreirajte prvi projekt ili izradite namještaj u 3D.
             </p>
-            {!searchQuery && (
+            {(
               <Button
                 onClick={() => setShowNewProject(true)}
                 className="bg-copper hover:bg-copper/90 text-primary-foreground rounded-xl h-12 px-6 font-semibold shadow-md"
@@ -196,13 +182,15 @@ export default function ProjectsPage() {
             ))}
           </div>
         )}
+        </>}
       </main>
 
       {/* FAB */}
-      <button onClick={() => setShowNewProject(true)} className="fab" aria-label="Novi projekt">
+      <Button onClick={() => setShowNewProject(true)} className="fab" aria-label="Novi projekt" hidden={!listing}>
         <Plus className="w-6 h-6" />
-      </button>
+      </Button>
 
+      <MaterialPricesDialog open={showPrices} onOpenChange={setShowPrices} />
       <BottomTabBar />
       <NewProjectDialog open={showNewProject} onOpenChange={setShowNewProject} />
 
@@ -229,8 +217,8 @@ export default function ProjectsPage() {
             </SheetTitle>
           </SheetHeader>
 
-          <Tabs defaultValue="prices" className="w-full">
-            <TabsList className="grid w-full grid-cols-3 mb-4">
+          <Tabs value={settingsTab} onValueChange={setSettingsTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-4 mb-4">
               <TabsTrigger value="prices">
                 <DollarSign className="w-4 h-4 mr-1" />
                 Cijene
@@ -239,6 +227,7 @@ export default function ProjectsPage() {
                 <Ruler className="w-4 h-4 mr-1" />
                 Dimenzije
               </TabsTrigger>
+              <TabsTrigger value="hardware"><Wrench className="w-4 h-4 mr-1" />Okovi</TabsTrigger>
               <TabsTrigger value="general">
                 <Building2 className="w-4 h-4 mr-1" />
                 Opće
@@ -290,55 +279,8 @@ export default function ProjectsPage() {
                 </p>
               </div>
 
-              {/* Cijene materijala */}
-              <div>
-                <Label className="label-workshop mb-2 block">Cijene materijala</Label>
-                <p className="text-xs text-muted-foreground mb-3">
-                  Unesite cijenu po ploci i/ili po m² za svaki materijal
-                </p>
-                <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                  {allMaterials.slice(0, 20).map((mat) => {
-                    const pricing = appSettings.materialPrices[mat.id] || { pricePerSheet: 0, pricePerSqm: 0 };
-                    return (
-                      <div key={mat.id} className="p-3 bg-muted/50 rounded-xl">
-                        <p className="text-sm font-medium mb-2 truncate">{mat.name}</p>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Po ploci (KM)</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              value={pricing.pricePerSheet || ''}
-                              onChange={(e) => setMaterialPrice(
-                                mat.id, 
-                                e.target.value === '' ? 0 : parseFloat(e.target.value),
-                                pricing.pricePerSqm
-                              )}
-                              className="h-9 text-right"
-                              placeholder="0"
-                            />
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Po m² (KM)</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              value={pricing.pricePerSqm || ''}
-                              onChange={(e) => setMaterialPrice(
-                                mat.id, 
-                                pricing.pricePerSheet,
-                                e.target.value === '' ? 0 : parseFloat(e.target.value)
-                              )}
-                              className="h-9 text-right"
-                              placeholder="0"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <Button variant="outline" className="w-full h-12" onClick={()=>setShowPrices(true)}><DollarSign/>Svi materijali i cijene</Button>
+
             </TabsContent>
 
             {/* DIMENZIJE TAB */}
@@ -413,23 +355,10 @@ export default function ProjectsPage() {
                 </div>
               </div>
 
-              <div>
-                <Label className="label-workshop">Sirina lista pile (mm)</Label>
-                <Input
-                  type="number"
-                  step="0.5"
-                  min="2"
-                  max="6"
-                  value={appSettings.sawBladeWidth}
-                  onChange={(e) => updateSettings({ sawBladeWidth: parseFloat(e.target.value) || 4 })}
-                  className="input-workshop mt-1"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Standardno 3-5mm. Za buducu optimizaciju rezanja.
-                </p>
-              </div>
+
             </TabsContent>
 
+            <TabsContent value="hardware" className="space-y-4"><h3 className="font-semibold">Cijene okova (KM)</h3>{(Object.keys(HARDWARE_NAMES) as HardwareKey[]).map(key=><div key={key} className="grid grid-cols-[minmax(0,1fr)_100px] items-center gap-3"><Label htmlFor={`price-${key}`}>{HARDWARE_NAMES[key]}</Label><Input id={`price-${key}`} type="number" min="0" step="0.01" value={appSettings.hardwarePrices?.[key] || ''} placeholder="0" onChange={e=>updateSettings({hardwarePrices:{...appSettings.hardwarePrices,[key]:Math.max(0,Number(e.target.value))}})}/></div>)}<div className="border-t border-border pt-4 space-y-2"><Label htmlFor="labor-price">Cijena rada (KM/sat)</Label><Input id="labor-price" type="number" min="0" step="0.01" value={appSettings.laborCostPerHour || ''} onChange={e=>updateSettings({laborCostPerHour:Math.max(0,Number(e.target.value))})}/></div></TabsContent>
             {/* OPĆE TAB */}
             <TabsContent value="general" className="space-y-6">
               <div>

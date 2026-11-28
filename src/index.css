@@ -39,6 +39,9 @@
     --input: 30 10% 85%;
     --ring: 24 70% 45%;
     
+    --google-background: 0 0% 100%;
+    --google-foreground: 0 0% 12%;
+    --google-border: 100 1% 46%;
     --radius: 0.75rem;
     
     /* Header Gradient */
@@ -78,6 +81,9 @@
   }
 
   .dark {
+    --google-background: 240 3% 8%;
+    --google-foreground: 210 8% 90%;
+    --google-border: 100 1% 56%;
     --background: 0 0% 10%;
     --foreground: 30 10% 95%;
     
@@ -292,3 +298,5 @@
     scrollbar-width: none;
   }
 }
+.google-auth { background-color: hsl(var(--google-background)); color: hsl(var(--google-foreground)); border-color: hsl(var(--google-border)); }
+.google-auth:hover { background-color: hsl(var(--google-background)); color: hsl(var(--google-foreground)); }

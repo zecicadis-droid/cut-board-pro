@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Folders, Settings, Download, Info } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Folders, Home, Download } from 'lucide-react';
 
 interface TabItem {
   icon: React.ReactNode;
@@ -12,7 +13,8 @@ export function BottomTabBar() {
   const location = useLocation();
 
   const tabs: TabItem[] = [
-    { icon: <Folders className="w-6 h-6" />, label: 'Projekti', path: '/' },
+    { icon: <Home className="w-6 h-6" />, label: 'Početna', path: '/' },
+    { icon: <Folders className="w-6 h-6" />, label: 'Projekti', path: '/projects' },
     { icon: <Download className="w-6 h-6" />, label: 'Preuzmi', path: '/install' },
   ];
 
@@ -22,7 +24,7 @@ export function BottomTabBar() {
         {tabs.map((tab) => {
           const isActive = location.pathname === tab.path;
           return (
-            <button
+            <Button variant="ghost"
               key={tab.path}
               onClick={() => navigate(tab.path)}
               className={`tab-item ${isActive ? 'active' : ''}`}
@@ -33,7 +35,7 @@ export function BottomTabBar() {
               <span className={`text-xs font-medium ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
                 {tab.label}
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>

@@ -58,6 +58,8 @@ import { LaborCostDialog } from '@/components/LaborCostDialog';
 import { MaterialPricesDialog } from '@/components/MaterialPricesDialog';
 import { AdditionalCost } from '@/types';
 import { toast } from 'sonner';
+import { estimateHardware, mergeHardwareCosts } from '@/lib/hardware';
+import { HardwareEstimate } from '@/components/HardwareEstimate';
 
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -79,12 +81,11 @@ export default function ProjectDetailPage() {
   const project = id ? getProject(id) : undefined;
   
   // Lokalne state koje se spremaju u projekt
-  const [additionalCosts, setAdditionalCosts] = useState<AdditionalCost[]>(project?.additionalCosts || []);
+  const additionalCosts = project?.additionalCosts ?? [];
   const [laborHours, setLaborHours] = useState(project?.laborHours || 0);
   
   // Spremi troškove u projekt kad se promijene
   const handleAdditionalCostsChange = (costs: AdditionalCost[]) => {
-    setAdditionalCosts(costs);
     if (id) {
       updateProject(id, { additionalCosts: costs });
     }
@@ -290,7 +291,7 @@ export default function ProjectDetailPage() {
             </div>
           </div>
 
-          <div className="flex gap-2 mt-4">
+          <div className="flex flex-wrap gap-2 mt-4">
             {uniqueMaterials.map((materialId) => (
               <Button
                 key={materialId}
@@ -309,6 +310,7 @@ export default function ProjectDetailPage() {
           </div>
         </div>
 
+        {project.furniturePlan && <HardwareEstimate costs={estimateHardware(project.furniturePlan.config,project.furniturePlan.runs,appSettings.hardwarePrices)} onApply={()=> { const plan=project.furniturePlan; if(!plan) return; handleAdditionalCostsChange(mergeHardwareCosts(additionalCosts,estimateHardware(plan.config,plan.runs,appSettings.hardwarePrices))); toast.success('Okovi su dodani predračunu.'); }} />}
         {/* Lista dijelova - grupirano po materijalu */}
         {project.parts.length === 0 ? (
           <div className="text-center py-12">

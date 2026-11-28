@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import { Project, NestingResult } from '@/types';
-import { calculateNesting } from '@/lib/nesting';
+import { calculateNesting, materialSheetSettings, canRotatePart } from '@/lib/nesting';
 import { useAppSettings } from '@/hooks/useAppSettings';
+import { Button } from '@/components/ui/button';
+import { useProjects } from '@/hooks/useProjects';
 import {
   Sheet,
   SheetContent,
@@ -29,6 +31,7 @@ const COLORS = [
 ];
 
 export function NestingPreview({ project, open, onOpenChange, materialFilter }: NestingPreviewProps) {
+  const { updatePart } = useProjects();
   const { settings: appSettings } = useAppSettings();
   
   const partsToNest = materialFilter 
@@ -46,8 +49,9 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
   }, [partsToNest, project.settings, appSettings.materialPrices]);
 
   const scale = 0.12; // Skaliranje za prikaz
-  const sheetWidth = project.settings.sheetLength * scale;
-  const sheetHeight = project.settings.sheetWidth * scale;
+  const dimensions = materialSheetSettings(partsToNest[0]?.material ?? '', project.settings);
+  const sheetWidth = dimensions.sheetLength * scale;
+  const sheetHeight = dimensions.sheetWidth * scale;
 
   if (partsToNest.length === 0) {
     return (
@@ -71,6 +75,8 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
           <SheetTitle>Plan Rezanja (Nesting)</SheetTitle>
         </SheetHeader>
 
+        {(nestingResult.unplaced?.length ?? 0) > 0 && <p role="alert" className="text-destructive mb-4">{nestingResult.unplaced?.length} komada nije stalo na ploče. Provjerite dimenzije i smijer goda; plan nije potpun.</p>}
+        <div className="space-y-2 mb-5">{partsToNest.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 text-sm border-b border-border pb-2"><span>{p.length} × {p.width} mm · {p.quantity} kom</span><Button variant="outline" size="sm" onClick={()=>updatePart(project.id,p.id,{allowRotation:!canRotatePart(p)})} aria-pressed={canRotatePart(p)}>{canRotatePart(p)?'Rotacija slobodna':'Smijer goda zaključan'}</Button></div>)}</div>
         {/* Statistika */}
         <div className="grid grid-cols-3 gap-3 mb-6">
           <div className="bg-primary/10 rounded-xl p-3 text-center">
@@ -93,10 +99,13 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
 
         {/* Prikaz ploca */}
         <div className="space-y-6">
-          {nestingResult.sheets.map((sheet, sheetIndex) => (
+          {nestingResult.sheets.map((sheet, sheetIndex) => {
+            const sheetWidth = (sheet.sheetLength ?? dimensions.sheetLength) * scale;
+            const sheetHeight = (sheet.sheetWidth ?? dimensions.sheetWidth) * scale;
+            return (
             <div key={sheet.id} className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Ploca {sheetIndex + 1}</h3>
+                <h3 className="font-semibold">Ploča {sheetIndex + 1} · {sheet.sheetLength} × {sheet.sheetWidth} mm</h3>
                 <span className="text-sm text-muted-foreground">
                   Otpad: {sheet.wastePercentage.toFixed(1)}%
                 </span>
@@ -160,6 +169,7 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
                 </svg>
               </div>
 
+              {!!sheet.offcuts?.length && <div className="text-xs text-muted-foreground">Upotrebljivi ostaci (mm): {sheet.offcuts.map((r,i)=><span key={i} className="inline-block mr-3">{r.width} × {r.height}</span>)}</div>}
               {/* Lista dijelova na ovoj ploci */}
               <div className="flex flex-wrap gap-2">
                 {sheet.pieces.map((piece, pieceIndex) => (
@@ -179,7 +189,7 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
                 ))}
               </div>
             </div>
-          ))}
+          ); })}
         </div>
 
         {/* Legenda */}
