@@ -1,5 +1,7 @@
 import { useLocalStorage } from './useLocalStorage';
 import { MaterialOption } from '@/lib/materials';
+import type { EdgePolicy } from '@/types';
+import { DEFAULT_EDGE_POLICY } from '@/lib/edge-banding';
 
 export interface MaterialPricing {
   pricePerSheet: number;
@@ -7,6 +9,8 @@ export interface MaterialPricing {
 }
 
 export interface AppSettings {
+  edgePolicy?: EdgePolicy;
+  edgeBandingPrices?: Record<string, number>;
   // Cijene materijala (globalne, memoriše se) - nova struktura
   hardwarePrices?: Partial<Record<import('@/lib/hardware').HardwareKey, number>>;
   materialPrices: Record<string, MaterialPricing>;
@@ -38,6 +42,8 @@ export interface AppSettings {
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
+  edgePolicy: DEFAULT_EDGE_POLICY,
+  edgeBandingPrices: {},
   materialPrices: {},
   edgeBandingPricePerMeter: 0,
   defaultMaterial: 'w980',
@@ -51,7 +57,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultQuantity: 1,
   showPriceInList: true,
   autoSaveProjects: true,
-  defaultEdgeBandingWidth: 0.8,
+  defaultEdgeBandingWidth: 2,
   sawBladeWidth: 4,
   companyName: '',
   companyPhone: '',

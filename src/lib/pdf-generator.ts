@@ -3,7 +3,8 @@
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Project, Part, NestingResult } from '@/types';
+import { Project, Part, NestingResult, EdgePolicy } from '@/types';
+import { kantText, summarizeEdges } from './edge-banding';
 
 // Pomocna funkcija za formatiranje datuma
 function formatDate(date: string): string {
@@ -29,32 +30,8 @@ function sanitizeText(text: string): string {
     .replace(/Ž/g, 'Z');
 }
 
-// Pomocna funkcija za prikaz kanta - PUNI TEKST sa oznakama smijera
-function getKantText(part: Part): string {
-  const uSmijeru = part.edgeBanding?.uSmjeruGoda || 0;
-  const kontra = part.edgeBanding?.kontraSmjeraGoda || 0;
-  
-  const parts = [];
-  if (uSmijeru === 1) parts.push('u smijeru goda: 1X');
-  if (uSmijeru === 2) parts.push('u smijeru goda: 2X');
-  if (kontra === 1) parts.push('kontra smijera goda: 1X');
-  if (kontra === 2) parts.push('kontra smijera goda: 2X');
-  
-  return parts.length > 0 ? sanitizeText(parts.join(', ')) : 'Bez kanta';
-}
-
-// Kratka verzija za tablicu - sa oznakama smijera
-function getKantShort(part: Part): string {
-  const uSmijeru = part.edgeBanding?.uSmjeruGoda || 0;
-  const kontra = part.edgeBanding?.kontraSmjeraGoda || 0;
-  
-  if (uSmijeru === 0 && kontra === 0) return '-';
-  
-  const parts = [];
-  if (uSmijeru > 0) parts.push(`u smijeru goda: ${uSmijeru}X`);
-  if (kontra > 0) parts.push(`kontra smijera: ${kontra}X`);
-  
-  return sanitizeText(parts.join('\n'));
+function getKantText(part: Part, policy?: EdgePolicy): string {
+  return sanitizeText(kantText(part, policy));
 }
 
 // Generiraj PDF sa listom dijelova
@@ -99,7 +76,7 @@ export function generatePartsPDF(project: Project): void {
       (index + 1).toString(),
       `${part.length}`,
       `${part.width}`,
-      getKantShort(part),
+      getKantText(part, project.settings.edgePolicy),
       part.quantity.toString(),
       sanitizeText(part.notes || '-'),
     ]);
@@ -154,6 +131,17 @@ export function generatePartsPDF(project: Project): void {
   doc.text(sanitizeText(`Ukupno jedinstvenih dijelova: ${project.parts.length}`), 14, startY);
   doc.text(sanitizeText(`Ukupno komada za rezanje: ${totalParts}`), 14, startY + 7);
   
+  const bands = summarizeEdges(project.parts, project.settings.edgePolicy);
+  if (bands.length) {
+    autoTable(doc, {
+      startY: startY + 16,
+      head: [[sanitizeText('Rezime kant trake · dekor'), sanitizeText('Debljina (mm)'), sanitizeText('Ukupno (m)')]],
+      body: bands.map(b => [sanitizeText(b.decor), String(b.thickness), b.meters.toFixed(2)]),
+      styles: { fontSize: 9, overflow: 'linebreak' },
+      headStyles: { fillColor: [59, 130, 246] },
+    });
+  }
+
   // Footer
   const pageHeight = doc.internal.pageSize.height;
   doc.setFontSize(8);
@@ -269,7 +257,7 @@ export function generateNestingPDF(
     (index + 1).toString(),
     sanitizeText(part.materialName || part.material),
     `${part.length} x ${part.width} mm`,
-    getKantText(part),
+    getKantText(part, project.settings.edgePolicy),
     part.quantity.toString(),
   ]);
   

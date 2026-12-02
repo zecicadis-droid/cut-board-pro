@@ -18,6 +18,8 @@ import { toast } from 'sonner';
 import { estimateHardware, mergeHardwareCosts } from '@/lib/hardware';
 import { HardwareEstimate } from '@/components/HardwareEstimate';
 import { storageKey } from '@/lib/workshop-storage';
+import { EdgePolicyControls, EdgeSummary } from '@/components/EdgeBandingControls';
+import { DEFAULT_EDGE_POLICY, kantText } from '@/lib/edge-banding';
 
 const KitchenScene = lazy(() => import('@/components/KitchenScene'));
 
@@ -28,6 +30,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const { createProject, getProject, updateProject } = useProjects();
   const editId = demo ? null : searchParams.get('project');
   const savedPlan = editId ? getProject(editId)?.furniturePlan : undefined;
+  const [edgePolicy, setEdgePolicy] = useState(() => (editId ? getProject(editId)?.settings.edgePolicy : undefined) ?? settings.edgePolicy ?? DEFAULT_EDGE_POLICY);
   const [config, setConfig] = useState<KitchenConfig>(() => savedPlan?.config ?? ({ kind: (searchParams.get('kind') && Object.keys(FURNITURE_NAMES).includes(searchParams.get('kind') ?? '') ? searchParams.get('kind') : 'straight') as FurnitureKind, ceilingHeight: 2600, length: searchParams.get('kind') === 'sideboard' ? 1200 : ['closet','wardrobe'].includes(searchParams.get('kind') ?? '') ? 1800 : 3000, height: searchParams.get('kind') === 'sideboard' ? 800 : ['closet','wardrobe'].includes(searchParams.get('kind') ?? '') ? 2100 : 720, depth: searchParams.get('kind') === 'sideboard' ? 450 : ['closet','wardrobe'].includes(searchParams.get('kind') ?? '') ? 600 : 560, sideLength: 2400, aisle: 1200, shelves: 3, uppers: true, body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' }));
   const [lengthInput, setLengthInput] = useState(String(config.length));
   const [heightInput, setHeightInput] = useState(String(config.height ?? 720));
@@ -105,13 +108,15 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   };
   const exportProject = (): Project => {
     const now = new Date().toISOString();
-    return { ...kitchenProject(config, parts), additionalCosts: hardware, description: 'Korpus/fronte 18 mm; HDF 3 mm; radna ploca 38 mm.', id: 'kitchen-preview', createdAt: now, updatedAt: now, isFavorite: false };
+    const draft = kitchenProject(config, parts);
+    return { ...draft, settings: { ...draft.settings, edgePolicy }, additionalCosts: hardware, description: 'Korpus/fronte 18 mm; HDF 3 mm; radna ploca 38 mm.', id: 'kitchen-preview', createdAt: now, updatedAt: now, isFavorite: false };
   };
   const save = () => {
     const draft = kitchenProject(config, parts);
+    draft.settings = { ...draft.settings, edgePolicy };
     const furniturePlan = { config, runs };
     const existing = editId ? getProject(editId) : undefined;
-    if (existing) updateProject(existing.id, { parts, furniturePlan, description: draft.description, additionalCosts: mergeHardwareCosts(existing.additionalCosts ?? [], hardware) });
+    if (existing) updateProject(existing.id, { parts, settings: { ...existing.settings, edgePolicy }, furniturePlan, description: draft.description, additionalCosts: mergeHardwareCosts(existing.additionalCosts ?? [], hardware) });
     const project = existing ?? createProject(draft.name, draft.description, undefined, { parts: draft.parts, settings: draft.settings, furniturePlan, additionalCosts: hardware });
     // The existing project storage is offline-first; verify it wrote before navigating.
     try {
@@ -156,6 +161,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
               <Button variant="outline" className="h-auto min-h-12 w-full justify-between py-3 text-left" onClick={() => setMaterialTarget(role)}><span className="whitespace-normal break-words">{role === 'body' ? config.bodyName : config.frontName}</span><ChevronDown className="h-4 w-4 shrink-0 ml-2" /></Button>
             </div>)}
           </div>
+          <EdgePolicyControls value={edgePolicy} onChange={setEdgePolicy} />
           <details className="text-sm border-t border-border pt-3"><summary className="cursor-pointer font-medium">Konstrukcija i mjere</summary><div className="text-muted-foreground mt-3 space-y-2">
             <p>Korpus i fronte 18 mm; leđa HDF 3 mm. Fronte s razmakom 2 mm. {kitchen ? `Donji korpus ${config.height} × ${config.depth} mm, nogice 150 mm. Gornji korpus 720 × 320 mm, donja visina 1450 mm. Radna ploča 38 mm.` : `${config.length} × ${config.height} × ${config.depth} mm. Vrata na šarkama; jednaki odjeljci širine do 600 mm.`}</p>
             {['l', 'u'].includes(kind) && <p>Ugaoni elementi {cornerSize(config)} × {cornerSize(config)} mm imaju L police i pristup s dvije strane. Gornji elementi povezani su ugaonim korpusom. Ugaone šarke i spojeve provjeriti prema odabranom okovu.</p>}
@@ -195,10 +201,11 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
         </div>
         <div className="overflow-x-auto border-y border-border">
           <table className="w-full text-sm text-left min-w-[720px]">
-            <thead className="bg-secondary/60 text-muted-foreground"><tr>{['Materijal / element', 'U smijeru goda (mm)', 'Kontra smijera goda (mm)', 'Kom', 'Kant: u smijeru / kontra'].map(title => <th key={title} className="p-3 font-medium">{title}</th>)}</tr></thead>
-            <tbody>{parts.map(part => <tr key={part.id} className="border-t border-border"><td className="p-3 max-w-[360px]"><p className="font-medium">{part.materialName}</p><p className="text-xs text-muted-foreground mt-1 break-words">{part.notes}</p></td><td className="p-3 tabular-nums">{part.length}</td><td className="p-3 tabular-nums">{part.width}</td><td className="p-3 font-semibold tabular-nums">{part.quantity}</td><td className="p-3">{part.edgeBanding.uSmjeruGoda}X / {part.edgeBanding.kontraSmjeraGoda}X</td></tr>)}</tbody>
+            <thead className="bg-secondary/60 text-muted-foreground"><tr>{['Materijal / element', 'U smijeru goda (mm)', 'Kontra smijera goda (mm)', 'Kom', 'Kant'].map(title => <th key={title} className="p-3 font-medium">{title}</th>)}</tr></thead>
+            <tbody>{parts.map(part => <tr key={part.id} className="border-t border-border"><td className="p-3 max-w-[360px]"><p className="font-medium">{part.materialName}</p><p className="text-xs text-muted-foreground mt-1 break-words">{part.notes}</p></td><td className="p-3 tabular-nums">{part.length}</td><td className="p-3 tabular-nums">{part.width}</td><td className="p-3 font-semibold tabular-nums">{part.quantity}</td><td className="p-3 whitespace-pre-line min-w-[180px]">{kantText(part, edgePolicy)}</td></tr>)}</tbody>
           </table>
         </div>
+        <EdgeSummary parts={parts} policy={edgePolicy} />
       </section>
     </main>
     <MaterialSelect open={materialTarget !== null} onOpenChange={open => { if (!open) setMaterialTarget(null); }} selectedMaterial={materialTarget === 'body' ? config.body : config.front} onSelect={material => {

@@ -1,8 +1,15 @@
 // Tipovi podataka za CutMaster aplikaciju
 
+export type EdgeThickness = 0.4 | 1 | 2;
+export type EdgeSide = 'D1' | 'D2' | 'Š1' | 'Š2';
+export interface EdgePolicy {
+  frontThickness: EdgeThickness;
+  bodyThickness: EdgeThickness;
+}
 export interface EdgeBanding {
   uSmjeruGoda: 0 | 1 | 2; // 0 = bez kanta, 1 = jedna strana, 2 = obje strane
   kontraSmjeraGoda: 0 | 1 | 2; // 0 = bez kanta, 1 = jedna strana, 2 = obje strane
+  sides?: Partial<Record<EdgeSide, { thickness: EdgeThickness; decor?: string } | null>>;
 }
 
 export interface Part {
@@ -15,6 +22,7 @@ export interface Part {
   edgeBanding: EdgeBanding;
   notes?: string;
   allowRotation?: boolean;
+  panelRole?: 'front' | 'body' | 'back' | 'counter';
 }
 
 export interface Project {
@@ -36,6 +44,7 @@ export interface Project {
 }
 
 export interface ProjectSettings {
+  edgePolicy?: EdgePolicy;
   materialSheetSizes?: Record<string, { length: number; width: number }>;
   sheetLength: number; // duzina standardne ploce
   sheetWidth: number; // sirina standardne ploce
@@ -119,6 +128,7 @@ export interface PriceCalculation {
   totalMaterialPrice: number;
   edgeBandingLength: number; // u mm
   edgeBandingPrice: number;
+  edgeBandingSummary?: { decor: string; thickness: EdgeThickness; meters: number; pricePerMeter: number; total: number }[];
   additionalCostsTotal: number;
   laborCost: number;
   totalPrice: number;

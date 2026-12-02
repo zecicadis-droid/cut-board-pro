@@ -8,3 +8,4 @@
 - Persist editable runs and the applied furniture configuration with generated projects in the same storage write; reopening the planner must restore the saved construction.
 - Use drawFurniture for editable runs, accessible L-footprint corners and appliance envelopes; appliances are not parts, and worktop openings remain annotated rectangular stock for fabrication review.
 - Group drawer-panel motion by motionGroup so a drawer front and its box move together; individual front clicks and the global open switch share the same state.
+- Resolve per-edge banding and grouped lengths in a shared pure TypeScript module for screen, PDF and invoice consistency; retain legacy edge counts and never subtract band thickness from stock dimensions.

@@ -60,12 +60,14 @@ import { AdditionalCost } from '@/types';
 import { toast } from 'sonner';
 import { estimateHardware, mergeHardwareCosts } from '@/lib/hardware';
 import { HardwareEstimate } from '@/components/HardwareEstimate';
+import { EdgeSummary } from '@/components/EdgeBandingControls';
+import { kantText } from '@/lib/edge-banding';
 
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getProject, updateProject, deletePart, duplicatePart } = useProjects();
-  const { settings: appSettings } = useAppSettings();
+  const { settings: appSettings, updateSettings } = useAppSettings();
   const [showAddPart, setShowAddPart] = useState(false);
   const [editingPartId, setEditingPartId] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -116,10 +118,11 @@ export default function ProjectDetailPage() {
     if (!project || project.parts.length === 0) return null;
     return calculateProjectPrice(
       project.parts, 
-      project.settings, 
+      { ...project.settings, edgePolicy: project.settings.edgePolicy ?? appSettings.edgePolicy }, 
       appSettings.materialPrices,
       appSettings.edgeBandingPricePerMeter,
-      appSettings.priceType
+      appSettings.priceType,
+      appSettings.edgeBandingPrices
     );
   }, [project, appSettings]);
 
@@ -153,7 +156,7 @@ export default function ProjectDetailPage() {
   };
 
   const handleExportPDF = () => {
-    generatePartsPDF(project);
+    generatePartsPDF({ ...project, settings: { ...project.settings, edgePolicy: project.settings.edgePolicy ?? appSettings.edgePolicy } });
     toast.success('PDF lista dijelova je preuzeta');
   };
 
@@ -179,18 +182,6 @@ export default function ProjectDetailPage() {
   const handleExportCSV = () => {
     exportToCSV(project);
     toast.success('CSV je preuzet');
-  };
-
-  // Funkcija za prikaz kanta
-  const getKantDisplay = (part: typeof project.parts[0]) => {
-    const uSmijeru = part.edgeBanding?.uSmjeruGoda || 0;
-    const kontra = part.edgeBanding?.kontraSmjeraGoda || 0;
-    
-    const parts = [];
-    if (uSmijeru > 0) parts.push(`↕${uSmijeru}X`);
-    if (kontra > 0) parts.push(`↔${kontra}X`);
-    
-    return parts.length > 0 ? parts.join(' ') : '-';
   };
 
   const uniqueMaterials = Object.keys(materialGroups);
@@ -359,7 +350,7 @@ export default function ProjectDetailPage() {
                             </h3>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-2 text-sm">
+                          <div className="grid grid-cols-2 gap-2 text-sm">
                             <div className="bg-muted rounded-lg p-2 text-center">
                               <span className="text-[10px] text-muted-foreground block leading-tight">U smijeru goda</span>
                               <span className="font-semibold text-sm">{part.length}</span>
@@ -368,9 +359,9 @@ export default function ProjectDetailPage() {
                               <span className="text-[10px] text-muted-foreground block leading-tight">Kontra goda</span>
                               <span className="font-semibold text-sm">{part.width}</span>
                             </div>
-                            <div className="bg-muted rounded-lg p-2 text-center">
+                            <div className="bg-muted rounded-lg p-2 col-span-2">
                               <span className="text-[10px] text-muted-foreground block leading-tight">Kant</span>
-                              <span className="font-semibold text-sm">{getKantDisplay(part)}</span>
+                              <span className="text-xs whitespace-pre-line break-words">{kantText(part, project.settings.edgePolicy ?? appSettings.edgePolicy)}</span>
                             </div>
                           </div>
 
@@ -426,6 +417,7 @@ export default function ProjectDetailPage() {
             ))}
           </div>
         )}
+        <EdgeSummary parts={project.parts} policy={project.settings.edgePolicy ?? appSettings.edgePolicy} />
       </main>
 
       {/* FAB */}
@@ -439,7 +431,7 @@ export default function ProjectDetailPage() {
 
       {/* Add/Edit Part Dialog */}
       <AddPartDialog
-        projectId={id!}
+        projectId={project.id}
         open={showAddPart || !!editingPartId}
         onOpenChange={(open) => {
           if (!open) {
@@ -542,12 +534,7 @@ export default function ProjectDetailPage() {
                       {(priceCalculation.edgeBandingLength / 1000).toFixed(2)} m
                     </span>
                   </div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span>Cijena po metru:</span>
-                    <span className="font-medium">
-                      {appSettings.edgeBandingPricePerMeter.toFixed(2)} KM/m
-                    </span>
-                  </div>
+                  <EdgeSummary parts={project.parts} policy={project.settings.edgePolicy ?? appSettings.edgePolicy} prices={appSettings.edgeBandingPrices ?? {}} fallback={appSettings.edgeBandingPricePerMeter} onPriceChange={(key, value) => { const prices = { ...appSettings.edgeBandingPrices }; if (value === undefined) delete prices[key]; else prices[key] = value; updateSettings({ edgeBandingPrices: prices }); }} />
                   <div className="flex items-center justify-between pt-2 border-t border-border">
                     <span className="font-medium">Ukupno kant:</span>
                     <span className="font-bold text-accent">

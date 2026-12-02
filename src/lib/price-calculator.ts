@@ -1,30 +1,10 @@
 import { Part, ProjectSettings, PriceCalculation } from '@/types';
 import { calculateNesting, materialSheetSettings } from './nesting';
 import { MaterialPricing } from '@/hooks/useAppSettings';
+import { summarizeEdges } from './edge-banding';
 
 export function calculateEdgeBandingLength(parts: Part[]): number {
-  let totalLength = 0;
-
-  parts.forEach((part) => {
-    const { length, width, quantity, edgeBanding } = part;
-    
-    // U smijeru goda - kant se stavlja na DUŽU stranu (length dimenzija)
-    // Primjer: 6 komada x 3000mm = 18000mm (18 metara)
-    if (edgeBanding?.uSmjeruGoda === 1) {
-      totalLength += length * quantity; // jedna strana
-    } else if (edgeBanding?.uSmjeruGoda === 2) {
-      totalLength += length * 2 * quantity; // obje strane
-    }
-    
-    // Kontra smijera goda - kant se stavlja na KRAĆU stranu (width dimenzija)
-    if (edgeBanding?.kontraSmjeraGoda === 1) {
-      totalLength += width * quantity; // jedna strana
-    } else if (edgeBanding?.kontraSmjeraGoda === 2) {
-      totalLength += width * 2 * quantity; // obje strane
-    }
-  });
-
-  return totalLength; // u mm
+  return summarizeEdges(parts).reduce((sum, group) => sum + group.meters * 1000, 0);
 }
 
 export function calculateProjectPrice(
@@ -32,7 +12,8 @@ export function calculateProjectPrice(
   settings: ProjectSettings,
   materialPrices: Record<string, MaterialPricing>,
   edgeBandingPricePerMeter: number,
-  priceType: 'sheet' | 'sqm' = 'sheet'
+  priceType: 'sheet' | 'sqm' = 'sheet',
+  edgeBandingPrices: Record<string, number> = {}
 ): PriceCalculation {
   // Grupiraj dijelove po materijalu
   const materialGroups: Record<string, Part[]> = {};
@@ -70,14 +51,16 @@ export function calculateProjectPrice(
   });
 
   // Izracunaj duzinu i cijenu kant trake
-  const edgeBandingLength = calculateEdgeBandingLength(parts);
-  const edgeBandingPrice = (edgeBandingLength / 1000) * edgeBandingPricePerMeter;
+  const edgeBandingSummary = summarizeEdges(parts, settings.edgePolicy, edgeBandingPrices, edgeBandingPricePerMeter);
+  const edgeBandingLength = edgeBandingSummary.reduce((sum, group) => sum + group.meters * 1000, 0);
+  const edgeBandingPrice = edgeBandingSummary.reduce((sum, group) => sum + group.total, 0);
 
   return {
     materialPrices: calculatedMaterialPrices,
     totalMaterialPrice,
     edgeBandingLength,
     edgeBandingPrice,
+    edgeBandingSummary,
     additionalCostsTotal: 0,
     laborCost: 0,
     totalPrice: totalMaterialPrice + edgeBandingPrice,

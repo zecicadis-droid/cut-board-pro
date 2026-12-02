@@ -289,13 +289,13 @@ export function boardsToParts(boards: KitchenBoard[], config: KitchenConfig): Pa
   for (const board of boards) {
     const material = board.role === 'body' ? config.body : board.role === 'front' ? config.front : `kitchen-${board.role}`;
     const materialName = board.role === 'body' ? config.bodyName : board.role === 'front' ? config.frontName : board.role === 'back' ? 'HDF leđa · 3 mm' : 'Radna ploča · 38 mm';
-    const key = `${material}:${board.thickness}:${board.length}:${board.width}:${board.edge.uSmjeruGoda}:${board.edge.kontraSmjeraGoda}`;
+    const key = `${material}:${board.role}:${board.thickness}:${board.length}:${board.width}:${board.edge.uSmjeruGoda}:${board.edge.kontraSmjeraGoda}`;
     const existing = grouped.get(key);
     if (existing) {
       existing.quantity++;
       if (!existing.notes?.includes(board.label)) existing.notes += `; ${board.label}`;
     } else grouped.set(key, { id: board.id, length: board.length, width: board.width, quantity: 1,
-      material, materialName, edgeBanding: { ...board.edge }, notes: board.label });
+      material, materialName, panelRole: board.role, edgeBanding: { ...board.edge }, notes: board.label });
   }
   return [...grouped.values()];
 }

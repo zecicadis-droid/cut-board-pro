@@ -18,6 +18,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
+import { EdgeSideControls } from '@/components/EdgeBandingControls';
+import { panelRole as getPanelRole } from '@/lib/edge-banding';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface AddPartDialogProps {
   projectId: string;
@@ -41,6 +44,7 @@ export function AddPartDialog({
   const [quantity, setQuantity] = useState('1');
   const [notes, setNotes] = useState('');
   const [edgeBanding, setEdgeBanding] = useState<EdgeBanding>(DEFAULT_EDGE_BANDING);
+  const [panelRole, setPanelRole] = useState<Part['panelRole']>('body');
   const [material, setMaterial] = useState('');
   const [materialName, setMaterialName] = useState('');
   const [allowRotation,setAllowRotation] = useState(true);
@@ -56,6 +60,7 @@ export function AddPartDialog({
         setQuantity(part.quantity.toString());
         setNotes(part.notes || '');
         setEdgeBanding(part.edgeBanding || DEFAULT_EDGE_BANDING);
+        setPanelRole(getPanelRole(part));
         setMaterial(part.material);
         setMaterialName(part.materialName || '');
         setAllowRotation(canRotatePart(part));
@@ -67,6 +72,7 @@ export function AddPartDialog({
       setQuantity('1');
       setNotes('');
       setEdgeBanding(DEFAULT_EDGE_BANDING);
+      setPanelRole('body');
       setMaterial(appSettings.defaultMaterial);
       setMaterialName(appSettings.defaultMaterialName);
       setAllowRotation(canRotatePart({material:appSettings.defaultMaterial,materialName:appSettings.defaultMaterialName} as Part));
@@ -115,6 +121,7 @@ export function AddPartDialog({
       material: material,
       materialName: materialName,
       allowRotation,
+      panelRole,
     };
 
     if (editPartId) {
@@ -132,9 +139,10 @@ export function AddPartDialog({
     onOpenChange(false);
   };
 
-  const cycleEdgeBanding = (key: keyof EdgeBanding) => {
+  const cycleEdgeBanding = (key: 'uSmjeruGoda' | 'kontraSmjeraGoda') => {
     setEdgeBanding((prev) => ({
       ...prev,
+      sides: undefined,
       [key]: ((prev[key] + 1) % 3) as 0 | 1 | 2,
     }));
   };
@@ -212,6 +220,7 @@ export function AddPartDialog({
             </div>
 
             <div className="flex items-center justify-between gap-3"><Label htmlFor="allow-rotation">Slobodna rotacija pri rezanju</Label><Switch id="allow-rotation" checked={allowRotation} onCheckedChange={setAllowRotation}/></div>
+            <div className="space-y-2"><Label htmlFor="panel-role">Vrsta panela</Label><Select value={panelRole ?? 'body'} onValueChange={v => setPanelRole(v as Part['panelRole'])}><SelectTrigger id="panel-role"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="front">Fronta / vidljiva ivica</SelectItem><SelectItem value="body">Korpus / polica</SelectItem><SelectItem value="back">Leđa</SelectItem><SelectItem value="counter">Radna ploča</SelectItem></SelectContent></Select></div>
             {/* Kant - direktno ispod dimenzija */}
             <div className="space-y-3">
               <Label className="label-workshop text-base font-semibold">
@@ -235,9 +244,7 @@ export function AddPartDialog({
                   <span className="text-lg font-bold">{getEdgeBandingLabel(edgeBanding.kontraSmjeraGoda)}</span>
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground text-center">
-                Klikni za promjenu: - → 1X → 2X
-              </p>
+              <EdgeSideControls part={{ id: editPartId ?? 'new', length: Number(length), width: Number(width), quantity: Number(quantity), material, materialName, panelRole, edgeBanding }} policy={project?.settings.edgePolicy ?? appSettings.edgePolicy} onChange={setEdgeBanding} />
             </div>
 
             <div>

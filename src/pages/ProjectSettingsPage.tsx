@@ -10,11 +10,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
+import { useAppSettings } from '@/hooks/useAppSettings';
+import { EdgePolicyControls } from '@/components/EdgeBandingControls';
+import { DEFAULT_EDGE_POLICY } from '@/lib/edge-banding';
 
 export default function ProjectSettingsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getProject, updateProject } = useProjects();
+  const { settings: appSettings } = useAppSettings();
 
   const project = id ? getProject(id) : undefined;
 
@@ -51,7 +55,7 @@ export default function ProjectSettingsPage() {
     updateProject(project.id, {
       name: name.trim(),
       description: description.trim() || undefined,
-      settings,
+      settings: { ...settings, edgePolicy: settings.edgePolicy ?? appSettings.edgePolicy ?? DEFAULT_EDGE_POLICY },
     });
 
     toast.success('Postavke su spremljene');
@@ -195,6 +199,7 @@ export default function ProjectSettingsPage() {
           </div>
         </section>
 
+        <section className="py-4 mb-6 border-y border-border"><EdgePolicyControls value={settings.edgePolicy ?? appSettings.edgePolicy} onChange={edgePolicy => setSettings(s => ({ ...s, edgePolicy }))} /></section>
         {/* Brze postavke */}
         <section className="card-elevated p-4">
           <h2 className="font-semibold mb-4">Brze postavke dimenzija</h2>

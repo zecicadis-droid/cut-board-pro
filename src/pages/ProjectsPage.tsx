@@ -37,6 +37,8 @@ import { MaterialPricesDialog } from '@/components/MaterialPricesDialog';
 import { useWorkshopCloud } from '@/contexts/WorkshopCloud';
 import { SYNC_LABELS } from './AccountPage';
 import { HARDWARE_NAMES, type HardwareKey } from '@/lib/hardware';
+import { EdgePolicyControls } from '@/components/EdgeBandingControls';
+import { EDGE_THICKNESSES } from '@/lib/edge-banding';
 
 export default function ProjectsPage({ listing = false }: { listing?: boolean }) {
   const navigate = useNavigate();
@@ -280,6 +282,7 @@ export default function ProjectsPage({ listing = false }: { listing?: boolean })
               </div>
 
               <Button variant="outline" className="w-full h-12" onClick={()=>setShowPrices(true)}><DollarSign/>Svi materijali i cijene</Button>
+              <div className="space-y-3"><h3 className="font-semibold">Cijena kanta po debljini (KM/m)</h3>{EDGE_THICKNESSES.map(t => <div key={t} className="grid grid-cols-[minmax(0,1fr)_110px] gap-3 items-center"><Label htmlFor={`band-price-${t}`}>{t} mm</Label><Input id={`band-price-${t}`} type="number" min="0" step="0.01" placeholder={String(appSettings.edgeBandingPricePerMeter || 0)} value={appSettings.edgeBandingPrices?.[String(t)] ?? ''} onChange={e => { const prices = { ...appSettings.edgeBandingPrices }; if (e.target.value === '') delete prices[String(t)]; else prices[String(t)] = Math.max(0, Number(e.target.value)); updateSettings({ edgeBandingPrices: prices }); }} /></div>)}</div>
 
             </TabsContent>
 
@@ -339,21 +342,7 @@ export default function ProjectsPage({ listing = false }: { listing?: boolean })
                 </div>
               </div>
 
-              <div>
-                <Label className="label-workshop">Sirina kant trake (mm)</Label>
-                <div className="grid grid-cols-4 gap-2 mt-2">
-                  {[0.4, 0.8, 1, 2].map((width) => (
-                    <Button
-                      key={width}
-                      variant={appSettings.defaultEdgeBandingWidth === width ? 'default' : 'outline'}
-                      onClick={() => updateSettings({ defaultEdgeBandingWidth: width })}
-                      className="h-10"
-                    >
-                      {width} mm
-                    </Button>
-                  ))}
-                </div>
-              </div>
+              <EdgePolicyControls value={appSettings.edgePolicy} onChange={edgePolicy => updateSettings({ edgePolicy, defaultEdgeBandingWidth: edgePolicy.frontThickness })} />
 
 
             </TabsContent>

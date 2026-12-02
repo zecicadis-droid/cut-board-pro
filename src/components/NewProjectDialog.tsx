@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjects } from '@/hooks/useProjects';
+import { useAppSettings } from '@/hooks/useAppSettings';
+import { DEFAULT_PROJECT_SETTINGS } from '@/types';
+import { DEFAULT_EDGE_POLICY } from '@/lib/edge-banding';
 import {
   Dialog,
   DialogContent,
@@ -21,6 +24,7 @@ interface NewProjectDialogProps {
 export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) {
   const navigate = useNavigate();
   const { createProject } = useProjects();
+  const { settings } = useAppSettings();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -41,7 +45,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     setIsCreating(true);
 
     try {
-      const project = createProject(trimmedName, description.trim() || undefined);
+      const project = createProject(trimmedName, description.trim() || undefined, undefined, { parts: [], settings: { ...DEFAULT_PROJECT_SETTINGS, edgePolicy: settings.edgePolicy ?? DEFAULT_EDGE_POLICY } });
       
       if (!project || !project.id) {
         throw new Error('Projekt nije kreiran ispravno');

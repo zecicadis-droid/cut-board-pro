@@ -1,4 +1,5 @@
 # Kitchen planner
+<!-- Earlier unchecked items are inherited status, outside the current phased request. -->
 - [ ] Add automatic hardware estimates with editable prices.
 - [ ] Improve nesting with grain locks and reusable offcuts.
 - [ ] Add private Cloud accounts and offline-aware cross-device synchronization.
@@ -20,3 +21,11 @@
 - [x] Add sink, oven, hob and fridge previews with appliance exclusions in the cut list.
 - [x] Replace blind corners with usable corner units and connected upper cabinets.
 - [x] Improve material realism and verify edited layouts, corner construction and mobile controls.
+
+# Uploaded phased request
+- [ ] Phase 1: band thickness policy, per-edge overrides, screen/PDF summaries, manual band pricing and regression/mobile verification.
+- [ ] Phase 2: textures and 3D improvements — waits for “nastavi” after Phase 1.
+- [ ] Phase 3: new furniture types — waits for “nastavi” after Phase 2.
+- [ ] Phase 4: manual 2D drawing — waits for “nastavi” after Phase 3.
+- [ ] Phase 5: cutting centres and price imports — waits for “nastavi” after Phase 4.
+- [ ] Phase 6: AI renders — waits for “nastavi” after Phase 5.
