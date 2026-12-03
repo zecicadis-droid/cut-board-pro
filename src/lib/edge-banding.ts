@@ -24,7 +24,10 @@ export function resolveEdges(part: Part, policy: EdgePolicy = DEFAULT_EDGE_POLIC
 
 export function kantText(part: Part, policy?: EdgePolicy) {
   const edges = resolveEdges(part, policy);
-  return edges.length ? edges.map(e => `${e.side}: ${e.thickness} mm · ${e.decor}`).join('\n') : 'Bez kanta';
+  if (!edges.length) return 'Bez kanta';
+  const along = edges.filter(e => e.side.startsWith('D')).length;
+  const across = edges.length - along;
+  return [along ? `U smijeru goda: ${along}X` : '', across ? `Kontra smijera goda: ${across}X` : '', ...edges.map(e => `${e.side}: ${e.thickness} mm · ${e.decor}`)].filter(Boolean).join('\n');
 }
 
 export function summarizeEdges(parts: Part[], policy?: EdgePolicy, prices: Record<string, number> = {}, fallback = 0) {

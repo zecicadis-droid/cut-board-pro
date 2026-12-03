@@ -118,7 +118,7 @@ export default function ProjectDetailPage() {
     if (!project || project.parts.length === 0) return null;
     return calculateProjectPrice(
       project.parts, 
-      { ...project.settings, edgePolicy: project.settings.edgePolicy ?? appSettings.edgePolicy }, 
+      { ...project.settings, edgePolicy: project.settings.edgePolicy ?? appSettings.edgePolicy },
       appSettings.materialPrices,
       appSettings.edgeBandingPricePerMeter,
       appSettings.priceType,
