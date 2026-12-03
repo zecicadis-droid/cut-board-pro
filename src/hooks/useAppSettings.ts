@@ -9,6 +9,7 @@ export interface MaterialPricing {
 }
 
 export interface AppSettings {
+  decorTextures?: Record<string, string>;
   edgePolicy?: EdgePolicy;
   edgeBandingPrices?: Record<string, number>;
   // Cijene materijala (globalne, memoriše se) - nova struktura
@@ -124,6 +125,14 @@ export function useAppSettings() {
     setSettings((prev) => ({ ...prev, edgeBandingPricePerMeter: pricePerMeter }));
   };
 
+  const setDecorTexture = (id: string, image?: string) => {
+    setSettings(prev => {
+      const decorTextures = { ...prev.decorTextures };
+      if (image) decorTextures[id] = image; else delete decorTextures[id];
+      return { ...prev, decorTextures };
+    });
+  };
+
   return {
     settings,
     updateSettings,
@@ -134,5 +143,6 @@ export function useAppSettings() {
     removeCustomMaterial,
     setLaborCostPerHour,
     setEdgeBandingPrice,
+    setDecorTexture,
   };
 }

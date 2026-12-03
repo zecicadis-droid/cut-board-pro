@@ -68,6 +68,21 @@
     --kitchen-metal: #adb5b8;
     --kitchen-glass: #202929;
     --kitchen-porcelain: #f0f1ed;
+    --kitchen-wall: #e8e8e3;
+    /* Illustrative decor tones; not manufacturer colour samples. */
+    --decor-white: #f4f3ef;
+    --decor-classic: #eeece5;
+    --decor-platinum: #e5e7e5;
+    --decor-alpine: #f7f8f5;
+    --decor-porcelain: #eae6df;
+    --decor-black: #30312f;
+    --decor-graphite: #515656;
+    --decor-grey: #adb2b0;
+    --decor-beige: #cfc6b9;
+    --decor-oak: #ba9b71;
+    --decor-blue: #48778e;
+    --decor-indigo: #414b6b;
+    --decor-burgundy: #763e4c;
     
     /* Sidebar */
     --sidebar-background: 30 20% 98%;
