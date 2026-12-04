@@ -20,6 +20,7 @@ import { HardwareEstimate } from '@/components/HardwareEstimate';
 import { storageKey } from '@/lib/workshop-storage';
 import { EdgePolicyControls, EdgeSummary } from '@/components/EdgeBandingControls';
 import { DEFAULT_EDGE_POLICY, kantText } from '@/lib/edge-banding';
+import { DecorSwatch } from '@/components/DecorSwatch';
 
 const KitchenScene = lazy(() => import('@/components/KitchenScene'));
 
@@ -65,7 +66,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
       if (/bež|krem/.test(lower)) return token('beige');
       return token(fallback);
     };
-    setPalette({ stage: token('stage'), body: finish(config.bodyName, 'body'), front: finish(config.frontName, 'front'), back: token('back'), counter: token('counter'), floor: token('floor'), light: token('light'), fill: token('fill'), grain: token('grain'), metal: token('metal'), glass: token('glass'), porcelain: token('porcelain') });
+    setPalette({ stage: token('stage'), body: finish(config.bodyName, 'body'), front: finish(config.frontName, 'front'), back: token('back'), counter: token('counter'), floor: token('floor'), light: token('light'), fill: token('fill'), grain: token('grain'), metal: token('metal'), glass: token('glass'), porcelain: token('porcelain'), wall: token('wall') });
   }, [config.bodyName, config.frontName]);
   const drawing = useMemo(() => drawFurniture(config, runs), [config, runs]);
   const { boards, appliances } = drawing;
@@ -158,7 +159,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
             {(['body', 'front'] as const).map(role => <div key={role} className="space-y-2">
               <Label>{role === 'body' ? 'Materijal korpusa' : 'Materijal fronti'}</Label>
-              <Button variant="outline" className="h-auto min-h-12 w-full justify-between py-3 text-left" onClick={() => setMaterialTarget(role)}><span className="whitespace-normal break-words">{role === 'body' ? config.bodyName : config.frontName}</span><ChevronDown className="h-4 w-4 shrink-0 ml-2" /></Button>
+              <Button variant="outline" aria-label={role === 'body' ? 'Materijal korpusa' : 'Materijal fronti'} className="h-auto min-h-12 w-full justify-between py-3 text-left gap-2" onClick={() => setMaterialTarget(role)}><DecorSwatch material={{id:config[role],name:role==='body'?config.bodyName:config.frontName}} image={settings.decorTextures?.[config[role]]} /><span className="whitespace-normal break-words min-w-0 flex-1">{role === 'body' ? config.bodyName : config.frontName}</span><ChevronDown className="h-4 w-4 shrink-0" /></Button>
             </div>)}
           </div>
           <EdgePolicyControls value={edgePolicy} onChange={setEdgePolicy} />
@@ -179,9 +180,9 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
             </div>
           </div>
           <div className="flex justify-between items-center gap-2 px-4 py-2 border-b border-border bg-card"><Button variant="ghost" size="sm" onClick={()=>document.getElementById('furniture-layout')?.scrollIntoView({block:'start'})}><List className="w-4 h-4 mr-2" />Uredi raspored</Button><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori fronte' : 'Otvori fronte'}</Button></div>
-          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[320px] sm:h-[440px] lg:h-[520px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen}>
+          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[320px] sm:h-[440px] lg:h-[520px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
-              {palette && <KitchenScene boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} />}
+              {palette && <KitchenScene boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} materials={config} decorTextures={settings.decorTextures} />}
             </Suspense>
           </div>
           <div className="grid grid-cols-3 divide-x divide-border border-t border-border bg-card py-4 text-center mt-auto">

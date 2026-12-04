@@ -9,3 +9,5 @@
 - Use drawFurniture for editable runs, accessible L-footprint corners and appliance envelopes; appliances are not parts, and worktop openings remain annotated rectangular stock for fabrication review.
 - Group drawer-panel motion by motionGroup so a drawer front and its box move together; individual front clicks and the global open switch share the same state.
 - Resolve per-edge banding and grouped lengths in a shared pure TypeScript module for screen, PDF and invoice consistency; retain legacy edge counts and never subtract band thickness from stock dimensions.
+- Share locally generated illustrative decor bitmaps between swatches and PBR surfaces; map image V to each panel's fabrication length before run rotation so textures cannot change cut dimensions.
+- Keep resized user texture images in the existing owner-scoped settings document for private offline storage and existing Cloud synchronization; dispose GPU maps and reduce texture/shadow resolution on mobile.

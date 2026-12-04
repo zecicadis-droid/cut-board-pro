@@ -24,7 +24,7 @@
 
 # Uploaded phased request
 - [x] Phase 1: band thickness policy, per-edge overrides, screen/PDF summaries, manual band pricing and regression/mobile verification (61 tests and signed-in 360 px flow).
-- [ ] Phase 2: illustrative decor textures, private texture uploads, grain-aligned PBR panels, room lighting and desktop/360 px verification — in progress.
+- [x] Phase 2: illustrative decor textures, private texture uploads, grain-aligned PBR panels and room lighting; 66 tests, signed-in Cloud read-back, PDF/CSV and desktop/360 px checks passed.
 - [ ] Phase 3: new furniture types — waits for “nastavi” after Phase 2.
 - [ ] Phase 4: manual 2D drawing — waits for “nastavi” after Phase 3.
 - [ ] Phase 5: cutting centres and price imports — waits for “nastavi” after Phase 4.
