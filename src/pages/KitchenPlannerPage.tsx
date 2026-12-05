@@ -39,6 +39,9 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const [sideInput, setSideInput] = useState(String(config.sideLength ?? 2400));
   const [aisleInput, setAisleInput] = useState(String(config.aisle ?? 1200));
   const [shelvesInput, setShelvesInput] = useState(String(config.shelves ?? 3));
+  const [minHeightInput, setMinHeightInput] = useState(String(config.minHeight ?? 900));
+  const [sectionsInput, setSectionsInput] = useState(String(config.sections ?? 4));
+  const [doorCountInput, setDoorCountInput] = useState(String(config.doorCount ?? 4));
   const [doorsOpen, setDoorsOpen] = useState(false);
   const [runs, setRuns] = useState<FurnitureRun[]>(() => {
     if (savedPlan) return savedPlan.runs;
@@ -82,6 +85,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
     e.preventDefault();
     const length = Number(lengthInput);
     const height = Number(heightInput), depth = Number(depthInput), sideLength = Number(sideInput), aisle = Number(aisleInput), shelves = Number(shelvesInput);
+    const minHeight = Number(minHeightInput), sections = Number(sectionsInput), doorCount = Number(doorCountInput);
     if (!Number.isInteger(length) || length < 300 || length > 10000) { setError('Unesite cijeli broj od 300 do 10.000 mm.'); return; }
     if (!Number.isInteger(height) || height < 300 || height > (kitchen ? 1000 : 2800)) { setError(`Visina mora biti od 300 do ${kitchen ? 1000 : 2800} mm.`); return; }
     if (!Number.isInteger(depth) || depth < 350 || depth > 800) { setError('Dubina mora biti od 350 do 800 mm.'); return; }
@@ -90,8 +94,10 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
     if (kind === 'u' && length < 2 * corner + 300) { setError(`U kuhinja zahtijeva širinu A najmanje ${2 * corner + 300} mm.`); return; }
     if (kind === 'l' && length < corner + 300) { setError(`L kuhinja zahtijeva širinu A najmanje ${corner + 300} mm.`); return; }
     if (kind === 'parallel' && (!Number.isInteger(aisle) || aisle < 900 || aisle > 2500)) { setError('Prolaz mora biti od 900 do 2500 mm.'); return; }
-    if (!kitchen && (!Number.isInteger(shelves) || shelves < 0 || shelves > 8)) { setError('Broj polica mora biti od 0 do 8 po odjeljku.'); return; }
-    const next = { ...config, length, height, depth, sideLength, aisle, shelves };
+    if (!kitchen && kind !== 'understairs' && (!Number.isInteger(shelves) || shelves < 0 || shelves > 8)) { setError('Broj polica mora biti od 0 do 8 po odjeljku.'); return; }
+    if (kind === 'understairs' && (!Number.isInteger(minHeight) || minHeight < 300 || minHeight >= height || !Number.isInteger(sections) || sections < 1 || sections > 10)) { setError('Najmanja visina mora biti najmanje 300 mm i manja od najveće; sekcija može biti 1–10.'); return; }
+    if (kind === 'ceiling' && (!Number.isInteger(doorCount) || doorCount < 2 || doorCount > 8)) { setError('Broj vrata mora biti od 2 do 8.'); return; }
+    const next = { ...config, length, height, depth, sideLength, aisle, shelves, minHeight, sections, doorCount };
     const layout = createLayout(next), invalid = validateLayout(next, layout);
     if (invalid) { setError(invalid); return; }
     setError(''); setConfig(next); setRuns(layout); setDoorsOpen(false); setReset(value => value + 1);

@@ -23,6 +23,8 @@ export interface Part {
   notes?: string;
   allowRotation?: boolean;
   panelRole?: 'front' | 'body' | 'back' | 'counter';
+  /** Stvarne dužine ivica kada kosi rez odstupa od pravougaonog obruba. */
+  edgeLengths?: Partial<Record<EdgeSide, number>>;
 }
 
 export interface Project {
@@ -41,6 +43,7 @@ export interface Project {
   clientPhone?: string;
   clientAddress?: string;
   furniturePlan?: { config: import('@/lib/kitchen').KitchenConfig; runs: import('@/lib/kitchen').FurnitureRun[] };
+  manualPlan?: import('@/lib/manual-drawing').ManualPlan;
 }
 
 export interface ProjectSettings {

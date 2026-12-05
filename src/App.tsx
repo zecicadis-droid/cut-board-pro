@@ -10,6 +10,7 @@ import ProjectSettingsPage from "./pages/ProjectSettingsPage";
 import InstallPage from "./pages/InstallPage";
 import NotFound from "./pages/NotFound";
 import KitchenPlannerPage from "./pages/KitchenPlannerPage";
+import ManualDrawingPage from "./pages/ManualDrawingPage";
 
 import AccountPage from "./pages/AccountPage";
 import { WorkshopCloudProvider } from "./contexts/WorkshopCloud";
@@ -35,6 +36,7 @@ const App = () => (
             <Route path="/install" element={<InstallPage />} />
             <Route path="/kitchen" element={<KitchenPlannerPage />} />
             <Route path="/demo" element={<KitchenPlannerPage demo />} />
+            <Route path="/drawing" element={<ManualDrawingPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

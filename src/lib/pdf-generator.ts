@@ -5,6 +5,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Project, Part, NestingResult, EdgePolicy } from '@/types';
 import { kantText, summarizeEdges } from './edge-banding';
+import type { ManualPlan } from './manual-drawing';
 
 // Pomocna funkcija za formatiranje datuma
 function formatDate(date: string): string {
@@ -32,6 +33,22 @@ function sanitizeText(text: string): string {
 
 function getKantText(part: Part, policy?: EdgePolicy): string {
   return sanitizeText(kantText(part, policy));
+}
+
+function drawManualPlan(doc: jsPDF, plan: ManualPlan) {
+  doc.addPage();
+  doc.setFontSize(16); doc.text(sanitizeText('Ručni nacrt · pogled sprijeda'), 14, 18);
+  doc.setFontSize(10); doc.text(sanitizeText(`Prostor: ${plan.width} × ${plan.height} × ${plan.depth} mm`), 14, 26);
+  const maxWidth = 180, maxHeight = 220, scale = Math.min(maxWidth / plan.width, maxHeight / plan.height);
+  const ox = 14, oy = 38, drawnWidth = plan.width * scale, drawnHeight = plan.height * scale;
+  doc.setDrawColor(47, 47, 47); doc.setFillColor(247, 244, 241); doc.rect(ox, oy, drawnWidth, drawnHeight, 'FD');
+  for (const element of plan.elements) {
+    const x = ox + element.x * scale, y = oy + (plan.height - element.y - element.height) * scale;
+    doc.setDrawColor(element.type === 'door' ? 184 : 47, element.type === 'door' ? 115 : 47, element.type === 'door' ? 51 : 47);
+    doc.rect(x, y, element.width * scale, element.height * scale);
+    if (element.width * scale > 16 && element.height * scale > 8) { doc.setFontSize(7); doc.text(sanitizeText(`${element.label} · ${element.width} × ${element.height}`), x + 2, y + 5, { maxWidth: Math.max(10, element.width * scale - 4) }); }
+  }
+  doc.setFontSize(8); doc.text(sanitizeText('Kote su u mm. Konstrukciju, spojeve i stvarne mjere provjeriti prije rezanja.'), 14, oy + drawnHeight + 10);
 }
 
 // Generiraj PDF sa listom dijelova
@@ -141,6 +158,8 @@ export function generatePartsPDF(project: Project): void {
       headStyles: { fillColor: [59, 130, 246] },
     });
   }
+
+  if (project.manualPlan) drawManualPlan(doc, project.manualPlan);
 
   // Footer
   const pageHeight = doc.internal.pageSize.height;

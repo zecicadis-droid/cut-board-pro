@@ -58,7 +58,8 @@ import { LaborCostDialog } from '@/components/LaborCostDialog';
 import { MaterialPricesDialog } from '@/components/MaterialPricesDialog';
 import { AdditionalCost } from '@/types';
 import { toast } from 'sonner';
-import { estimateHardware, mergeHardwareCosts } from '@/lib/hardware';
+import { estimateHardware, estimateManualHardware, mergeHardwareCosts } from '@/lib/hardware';
+import { manualPlanToBoards } from '@/lib/manual-drawing';
 import { HardwareEstimate } from '@/components/HardwareEstimate';
 import { EdgeSummary } from '@/components/EdgeBandingControls';
 import { kantText } from '@/lib/edge-banding';
@@ -257,6 +258,7 @@ export default function ProjectDetailPage() {
       {/* Content */}
       <main className="px-4 py-6 max-w-2xl mx-auto pb-32">
         {project.furniturePlan && <Button variant="outline" className="w-full h-12 mb-4" onClick={() => navigate(`/kitchen?project=${project.id}`)}><Edit2 className="w-4 h-4 mr-2" />Uredi raspored u 3D</Button>}
+        {project.manualPlan && <Button variant="outline" className="w-full h-12 mb-4" onClick={() => navigate(`/drawing?project=${project.id}`)}><Edit2 className="w-4 h-4 mr-2" />Uredi ručni nacrt</Button>}
         {/* Info kartica */}
         <div className="card-elevated p-4 mb-6">
           <div className="grid grid-cols-2 gap-4 text-sm">
@@ -302,6 +304,7 @@ export default function ProjectDetailPage() {
         </div>
 
         {project.furniturePlan && <HardwareEstimate costs={estimateHardware(project.furniturePlan.config,project.furniturePlan.runs,appSettings.hardwarePrices)} onApply={()=> { const plan=project.furniturePlan; if(!plan) return; handleAdditionalCostsChange(mergeHardwareCosts(additionalCosts,estimateHardware(plan.config,plan.runs,appSettings.hardwarePrices))); toast.success('Okovi su dodani predračunu.'); }} />}
+        {project.manualPlan && <HardwareEstimate costs={estimateManualHardware(manualPlanToBoards(project.manualPlan),appSettings.hardwarePrices)} onApply={()=> { const plan=project.manualPlan; if(!plan) return; handleAdditionalCostsChange(mergeHardwareCosts(additionalCosts,estimateManualHardware(manualPlanToBoards(plan),appSettings.hardwarePrices))); toast.success('Okovi su dodani predračunu.'); }} />}
         {/* Lista dijelova - grupirano po materijalu */}
         {project.parts.length === 0 ? (
           <div className="text-center py-12">

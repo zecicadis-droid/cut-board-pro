@@ -7,13 +7,13 @@ export const KITCHEN = { panel: 18, back: 3, baseHeight: 720, baseDepth: 560, le
 export type BoardRole = 'body' | 'front' | 'back' | 'counter';
 export type ModuleStyle = 'doors' | 'drawers' | 'sliding' | 'open' | 'sink' | 'oven' | 'hob' | 'fridge' | 'tall';
 export const MODULE_NAMES: Record<ModuleStyle, string> = { doors: 'Vrata', drawers: 'Ladice', sliding: 'Klizna vrata', open: 'Otvorene police', sink: 'Sudoper', oven: 'Ugradbena rerna', hob: 'Ploča za kuhanje', fridge: 'Frižider', tall: 'Visoki element' };
-export interface KitchenModule { id: string; width: number; style?: ModuleStyle; upper?: 'doors' | 'open' | 'none'; drawers?: number; hinge?: 'auto' | 'left' | 'right'; upperHinge?: 'auto' | 'left' | 'right' }
+export interface KitchenModule { id: string; width: number; style?: ModuleStyle; upper?: 'doors' | 'open' | 'none'; drawers?: number; hinge?: 'auto' | 'left' | 'right'; upperHinge?: 'auto' | 'left' | 'right'; interior?: 'shelves' | 'hanging' | 'drawers' }
 export interface FurnitureRun { id: string; length: number; position: [number, number]; rotation: number; modules: KitchenModule[] }
 export interface Appliance { id: string; type: 'sink' | 'oven' | 'hob' | 'fridge'; size: [number, number, number]; position: [number, number, number]; rotation: number }
 export interface FurnitureDrawing { boards: KitchenBoard[]; appliances: Appliance[] }
-export type FurnitureKind = 'straight' | 'l' | 'u' | 'parallel' | 'closet' | 'wardrobe' | 'sideboard';
-export const FURNITURE_NAMES: Record<FurnitureKind, string> = { straight: 'Ravna kuhinja', l: 'L kuhinja', u: 'U kuhinja', parallel: 'Paralelna kuhinja', closet: 'Plakar', wardrobe: 'Ormar', sideboard: 'Komoda' };
-export interface KitchenConfig { length: number; uppers: boolean; body: string; bodyName: string; front: string; frontName: string; kind?: FurnitureKind; height?: number; depth?: number; sideLength?: number; aisle?: number; shelves?: number; ceilingHeight?: number }
+export type FurnitureKind = 'straight' | 'l' | 'u' | 'parallel' | 'closet' | 'wardrobe' | 'sideboard' | 'understairs' | 'ceiling';
+export const FURNITURE_NAMES: Record<FurnitureKind, string> = { straight: 'Ravna kuhinja', l: 'L kuhinja', u: 'U kuhinja', parallel: 'Paralelna kuhinja', closet: 'Plakar', wardrobe: 'Ormar', sideboard: 'Komoda', understairs: 'Ormar ispod stepeništa', ceiling: 'Ormar do plafona' };
+export interface KitchenConfig { length: number; uppers: boolean; body: string; bodyName: string; front: string; frontName: string; kind?: FurnitureKind; height?: number; depth?: number; sideLength?: number; aisle?: number; shelves?: number; ceilingHeight?: number; minHeight?: number; sections?: number; doorCount?: number }
 export interface KitchenBoard {
   id: string; label: string; role: BoardRole; length: number; width: number; thickness: number;
   size: [number, number, number]; position: [number, number, number];
@@ -24,6 +24,8 @@ export interface KitchenBoard {
   motionSign?: number;
   motionGroup?: string;
   moduleId?: string;
+  /** Visine lijevog i desnog vrha lokalnog XY panela; donja ivica može biti podignuta. */
+  slope?: { leftHeight: number; rightHeight: number; angle: number; bottom?: number };
 }
 
 // Maximize standard-module coverage, then prefer a small number of near-600mm units.
@@ -115,8 +117,10 @@ export function createLayout(config: KitchenConfig): FurnitureRun[] {
   const kind = config.kind ?? 'straight', c = cornerSize(config), side = config.sideLength ?? 2400;
   const runs: FurnitureRun[] = [];
   const add = (id: string, length: number, position: [number, number], rotation: number) => {
-    const modules = isKitchen(kind) ? planModules(length) : Array.from({ length: Math.ceil(length / 600) }, (_, i) => ({ id: `module-${i}`, width: length / Math.ceil(length / 600) }));
-    runs.push({ id, length, position, rotation, modules: modules.map(m => ({ ...m, id: `${id}-${m.id}`, style: 'doors', upper: 'doors', drawers: 3 })) });
+    const specialCount = kind === 'understairs' ? config.sections ?? 4 : kind === 'ceiling' ? config.doorCount ?? 4 : 0;
+    const count = specialCount || Math.ceil(length / 600);
+    const modules = isKitchen(kind) ? planModules(length) : Array.from({ length: count }, (_, i) => ({ id: `module-${i}`, width: length / count }));
+    runs.push({ id, length, position, rotation, modules: modules.map(m => ({ ...m, id: `${id}-${m.id}`, style: 'doors', upper: 'doors', drawers: 3, interior: 'shelves' })) });
   };
   if (kind === 'l' || kind === 'u') {
     add('A', config.length - (kind === 'u' ? 2 : 1) * c, [kind === 'u' ? c : 0, 0], 0);
@@ -130,6 +134,13 @@ export function createLayout(config: KitchenConfig): FurnitureRun[] {
 }
 
 export function validateLayout(config: KitchenConfig, runs: FurnitureRun[]): string | null {
+  if (config.kind === 'understairs') {
+    const low = config.minHeight ?? 900, high = config.height ?? 2400;
+    if (!Number.isInteger(low) || low < 300 || low >= high) return 'Najmanja visina mora biti najmanje 300 mm i manja od najveće visine.';
+    if (!Number.isInteger(config.sections ?? 4) || (config.sections ?? 4) < 1 || (config.sections ?? 4) > 10) return 'Broj sekcija mora biti od 1 do 10.';
+    if (runs[0]?.modules.some(m => !['doors', 'drawers', 'open'].includes(m.style ?? 'doors'))) return 'Ispod stepeništa sekcija može imati vrata, ladice ili otvorene police.';
+  }
+  if (config.kind === 'ceiling' && (!Number.isInteger(config.doorCount ?? 4) || (config.doorCount ?? 4) < 2 || (config.doorCount ?? 4) > 8)) return 'Ormar do plafona mora imati od 2 do 8 vrata.';
   for (const run of runs) {
     if (run.length < 300) return `Red ${run.id} mora imati barem 300 mm nakon ugaonih elemenata.`;
     if (!run.modules.length) return `Dodajte barem jedan element u red ${run.id}.`;
@@ -140,7 +151,7 @@ export function validateLayout(config: KitchenConfig, runs: FurnitureRun[]): str
       if (m.style === 'tall' && !isKitchen(config.kind)) return 'Visoki kuhinjski elementi dostupni su u kuhinjama.';
       if (['tall', 'fridge'].includes(m.style ?? '') && ((config.ceilingHeight ?? 2600) < 2200 || (config.ceilingHeight ?? 2600) > 2800)) return 'Visina plafona mora biti od 2200 do 2800 mm.';
       if (m.style === 'sliding' && m.width < 600) return 'Klizna vrata zahtijevaju element širine najmanje 600 mm.';
-      if (m.style === 'drawers' && (!Number.isInteger(m.drawers ?? 3) || (m.drawers ?? 3) < 2 || (m.drawers ?? 3) > 6 || (config.height ?? 720) / (m.drawers ?? 3) < 100)) return 'Ladice zahtijevaju 2–6 redova s najmanje 100 mm po redu.';
+      if (m.style === 'drawers' && (!Number.isInteger(m.drawers ?? 3) || (m.drawers ?? 3) < 2 || (m.drawers ?? 3) > 6 || ((config.kind === 'understairs' ? (config.minHeight ?? 900) - 4 : config.height ?? 720) / (m.drawers ?? 3)) < 100)) return 'Ladice zahtijevaju 2–6 redova s najmanje 100 mm po redu.';
     }
   }
   return null;
@@ -148,6 +159,8 @@ export function validateLayout(config: KitchenConfig, runs: FurnitureRun[]): str
 
 // All furniture fabrication and appliance placement share millimetre coordinates.
 export function drawFurniture(config: KitchenConfig, runs: FurnitureRun[]): FurnitureDrawing {
+  if (config.kind === 'understairs') return drawUnderstairs(config, runs);
+  if (config.kind === 'ceiling') return drawCeilingWardrobe(config, runs);
   const result: FurnitureDrawing = { boards: [], appliances: [] };
   const t = KITCHEN.panel, kitchen = isKitchen(config.kind), base = kitchen ? KITCHEN.legs : 0;
   const height = config.height ?? (kitchen ? 720 : 2100), depth = config.depth ?? (kitchen ? 560 : 600);
@@ -268,6 +281,98 @@ export function drawFurniture(config: KitchenConfig, runs: FurnitureRun[]): Furn
   return result;
 }
 
+function addSpecialBoard(result: FurnitureDrawing, moduleId: string, label: string, role: BoardRole, size: KitchenBoard['size'], position: KitchenBoard['position'], extra: Partial<KitchenBoard> = {}) {
+  const thickness = role === 'back' ? 3 : 18;
+  const length = size[1] > thickness && (size[0] === thickness || size[2] === thickness) ? size[1] : size[0];
+  const width = size[0] === thickness ? size[2] : size[2] === thickness ? size[0] : size[2];
+  result.boards.push({ id: `board-${result.boards.length}`, moduleId, label, role, length, width, thickness, size, position,
+    edge: role === 'front' ? { uSmjeruGoda: 2, kontraSmjeraGoda: 2 } : role === 'body' ? { uSmjeruGoda: 1, kontraSmjeraGoda: 0 } : { uSmjeruGoda: 0, kontraSmjeraGoda: 0 }, ...extra });
+}
+
+function slopeData(leftHeight: number, rightHeight: number, width: number) {
+  return { leftHeight, rightHeight, angle: Math.atan(Math.abs(rightHeight - leftHeight) / width) * 180 / Math.PI };
+}
+
+export function drawUnderstairs(config: KitchenConfig, runs: FurnitureRun[]): FurnitureDrawing {
+  const result: FurnitureDrawing = { boards: [], appliances: [] }, run = runs[0];
+  if (!run) return result;
+  const t = 18, depth = config.depth ?? 600, high = config.height ?? 2400, low = config.minHeight ?? 900;
+  const heightAt = (x: number) => high - (high - low) * x / config.length;
+  let offset = 0;
+  run.modules.forEach((module, index) => {
+    const w = module.width, name = `A · S${index + 1}`, left = heightAt(offset), right = heightAt(offset + w);
+    const panel = (label: string, role: BoardRole, size: KitchenBoard['size'], position: KitchenBoard['position'], extra: Partial<KitchenBoard> = {}) => addSpecialBoard(result, module.id, `${name} · ${label}`, role, size, position, extra);
+    for (const x of [offset + t / 2, offset + w - t / 2]) {
+      const h = heightAt(x);
+      panel('bočna stranica', 'body', [t, h, depth], [x, h / 2, depth / 2]);
+    }
+    panel('dno', 'body', [w - 2 * t, t, depth], [offset + w / 2, t / 2, depth / 2]);
+    const backSlope = slopeData(left, right, w);
+    panel(`leđa HDF 3 mm · kosi rez ${backSlope.angle.toFixed(1)}° · L ${Math.round(left)} / D ${Math.round(right)} mm`, 'back', [w, Math.max(left, right), 3], [offset + w / 2, Math.max(left, right) / 2, -1.5], { slope: backSlope });
+    const style = module.style ?? 'doors';
+    if (style !== 'drawers') {
+      const shelfY = Math.max(t + 50, Math.min(left, right) / 2);
+      panel('polica', 'body', [w - 2 * t, t, depth - 20], [offset + w / 2, shelfY, depth / 2]);
+    }
+    if (style === 'doors') {
+      const doors = w > 600 ? 2 : 1, dw = (w - (doors + 1) * 2) / doors;
+      for (let i = 0; i < doors; i++) {
+        const x = offset + 2 + i * (dw + 2), hL = heightAt(x) - 4, hR = heightAt(x + dw) - 4;
+        const slope = slopeData(hL, hR, dw), stock = Math.max(hL, hR);
+        panel(`fronta · kosi rez ${slope.angle.toFixed(1)}° · L ${Math.round(hL)} / D ${Math.round(hR)} mm`, 'front', [dw, stock, t], [x + dw / 2, stock / 2, depth + t / 2], { slope, hinge: module.hinge && module.hinge !== 'auto' ? module.hinge : i ? 'right' : 'left' });
+      }
+    } else if (style === 'drawers') {
+      const count = module.drawers ?? 3, usable = Math.min(left, right) - 4, row = usable / count, drawerDepth = depth - 70, inside = w - 2 * t - 26;
+      for (let i = 0; i < count; i++) {
+        const yy = (i + 0.5) * row, group = `${module.id}-drawer-${i}`, motion = { motion: 'drawer' as const, motionGroup: group };
+        panel(`ladica ${i + 1} · fronta`, 'front', [w - 4, row - 4, t], [offset + w / 2, yy, depth + t / 2], motion);
+        for (const x of [offset + w / 2 - inside / 2 + t / 2, offset + w / 2 + inside / 2 - t / 2]) panel(`ladica ${i + 1} · stranica`, 'body', [t, Math.min(row - 50, 180), drawerDepth], [x, yy - 10, depth / 2], motion);
+        for (const z of [depth / 2 - drawerDepth / 2 + t / 2, depth / 2 + drawerDepth / 2 - t / 2]) panel(`ladica ${i + 1} · vezna stranica`, 'body', [inside - 2 * t, Math.min(row - 50, 180), t], [offset + w / 2, yy - 10, z], motion);
+        panel(`ladica ${i + 1} · dno`, 'body', [inside - 2 * t, t, drawerDepth - 2 * t], [offset + w / 2, yy - Math.min(row - 50, 180) / 2, depth / 2], motion);
+      }
+      const bottom = usable + 2, hL = left - bottom, hR = right - bottom;
+      if (Math.max(hL, hR) > 2) {
+        const slope = slopeData(Math.max(2, hL), Math.max(2, hR), w - 4), stock = Math.max(hL, hR);
+        panel(`kosa gornja fronta · kosi rez ${slope.angle.toFixed(1)}°`, 'front', [w - 4, stock, t], [offset + w / 2, bottom + stock / 2, depth + t / 2], { slope });
+      }
+    }
+    offset += w;
+  });
+  return result;
+}
+
+export function drawCeilingWardrobe(config: KitchenConfig, runs: FurnitureRun[]): FurnitureDrawing {
+  const result: FurnitureDrawing = { boards: [], appliances: [] }, run = runs[0];
+  if (!run) return result;
+  const t = 18, h = config.height ?? 2400, depth = config.depth ?? 600;
+  let offset = 0;
+  run.modules.forEach((module, index) => {
+    const w = module.width, name = `A · O${index + 1}`;
+    const panel = (label: string, role: BoardRole, size: KitchenBoard['size'], position: KitchenBoard['position'], extra: Partial<KitchenBoard> = {}) => addSpecialBoard(result, module.id, `${name} · ${label}`, role, size, position, extra);
+    for (const x of [offset + t / 2, offset + w - t / 2]) panel('bočna stranica', 'body', [t, h, depth], [x, h / 2, depth / 2]);
+    for (const y of [t / 2, h - t / 2]) panel(y === t / 2 ? 'dno' : 'strop', 'body', [w - 2 * t, t, depth], [offset + w / 2, y, depth / 2]);
+    panel('leđa HDF 3 mm', 'back', [w, h, 3], [offset + w / 2, h / 2, -1.5]);
+    const interior = module.interior ?? 'shelves';
+    if (interior === 'shelves') for (let i = 1; i <= (config.shelves ?? 3); i++) panel('polica', 'body', [w - 2 * t, t, depth - 20], [offset + w / 2, t + (h - 2 * t) * i / ((config.shelves ?? 3) + 1), depth / 2]);
+    if (interior === 'hanging') panel('gornja polica', 'body', [w - 2 * t, t, depth - 20], [offset + w / 2, h - 350, depth / 2]);
+    if (interior === 'drawers') {
+      const count = module.drawers ?? 3, row = 220, drawerDepth = depth - 70, inside = w - 2 * t - 26;
+      for (let i = 0; i < count; i++) {
+        const yy = t + (i + 0.5) * row, group = `${module.id}-drawer-${i}`, motion = { motion: 'drawer' as const, motionGroup: group };
+        panel(`unutrašnja ladica ${i + 1} · fronta`, 'front', [w - 2 * t - 4, row - 4, t], [offset + w / 2, yy, depth - 30], motion);
+        for (const x of [offset + w / 2 - inside / 2 + t / 2, offset + w / 2 + inside / 2 - t / 2]) panel(`unutrašnja ladica ${i + 1} · stranica`, 'body', [t, 160, drawerDepth], [x, yy, depth / 2], motion);
+        for (const z of [depth / 2 - drawerDepth / 2 + t / 2, depth / 2 + drawerDepth / 2 - t / 2]) panel(`unutrašnja ladica ${i + 1} · vezna stranica`, 'body', [inside - 2 * t, 160, t], [offset + w / 2, yy, z], motion);
+        panel(`unutrašnja ladica ${i + 1} · dno`, 'body', [inside - 2 * t, t, drawerDepth - 2 * t], [offset + w / 2, yy - 80, depth / 2], motion);
+      }
+      panel('polica iznad ladica', 'body', [w - 2 * t, t, depth - 20], [offset + w / 2, t + count * row + 20, depth / 2]);
+    }
+    const hinge = module.hinge && module.hinge !== 'auto' ? module.hinge : index % 2 ? 'right' : 'left';
+    panel('fronta', 'front', [w - 4, h - 4, t], [offset + w / 2, h / 2, depth + t / 2], { hinge });
+    offset += w;
+  });
+  return result;
+}
+
 // Runs share the same panel construction; returns start beyond the main worktop.
 export function generateFurnitureBoards(config: KitchenConfig): KitchenBoard[] {
   return drawFurniture(config, createLayout(config)).boards;
@@ -289,13 +394,15 @@ export function boardsToParts(boards: KitchenBoard[], config: KitchenConfig): Pa
   for (const board of boards) {
     const material = board.role === 'body' ? config.body : board.role === 'front' ? config.front : `kitchen-${board.role}`;
     const materialName = board.role === 'body' ? config.bodyName : board.role === 'front' ? config.frontName : board.role === 'back' ? 'HDF leđa · 3 mm' : 'Radna ploča · 38 mm';
-    const key = `${material}:${board.role}:${board.thickness}:${board.length}:${board.width}:${board.edge.uSmjeruGoda}:${board.edge.kontraSmjeraGoda}`;
+    const edgeLengths: Part['edgeLengths'] = board.slope ? { D1: board.slope.leftHeight, D2: board.slope.rightHeight, Š1: board.width, Š2: Math.hypot(board.width, board.slope.rightHeight - board.slope.leftHeight) } : undefined;
+    const slopeKey = board.slope ? `${board.slope.leftHeight}:${board.slope.rightHeight}:${board.slope.angle.toFixed(4)}` : '';
+    const key = `${material}:${board.role}:${board.thickness}:${board.length}:${board.width}:${board.edge.uSmjeruGoda}:${board.edge.kontraSmjeraGoda}:${slopeKey}`;
     const existing = grouped.get(key);
     if (existing) {
       existing.quantity++;
       if (!existing.notes?.includes(board.label)) existing.notes += `; ${board.label}`;
     } else grouped.set(key, { id: board.id, length: board.length, width: board.width, quantity: 1,
-      material, materialName, panelRole: board.role, edgeBanding: { ...board.edge }, notes: board.label });
+      material, materialName, panelRole: board.role, edgeBanding: { ...board.edge }, edgeLengths, notes: board.label });
   }
   return [...grouped.values()];
 }

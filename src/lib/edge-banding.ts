@@ -18,7 +18,7 @@ export function resolveEdges(part: Part, policy: EdgePolicy = DEFAULT_EDGE_POLIC
     const count = index < 2 ? band?.uSmjeruGoda ?? 0 : band?.kontraSmjeraGoda ?? 0;
     if (!override && count <= index % 2) return [];
     return [{ side, thickness: override?.thickness ?? thickness, decor: override?.decor || part.materialName || part.material,
-      length: index < 2 ? part.length : part.width }];
+      length: part.edgeLengths?.[side] ?? (index < 2 ? part.length : part.width) }];
   });
 }
 
