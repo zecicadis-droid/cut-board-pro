@@ -408,6 +408,6 @@ export function boardsToParts(boards: KitchenBoard[], config: KitchenConfig): Pa
 }
 
 export function kitchenProject(config: KitchenConfig, parts: Part[]): Omit<Project, 'id' | 'createdAt' | 'updatedAt' | 'isFavorite'> {
-  return { name: `${FURNITURE_NAMES[config.kind ?? 'straight']} ${config.length} mm`, description: 'Idejni nacrt; korpus/fronte 18 mm; HDF leđa 3 mm. Provjeriti spojeve, okove i konačne mjere prije rezanja.', parts,
+  return { name: `${FURNITURE_NAMES[config.kind ?? 'straight']} ${config.length} mm`, description: `Idejni nacrt; korpus/fronte 18 mm; HDF leđa 3 mm.${config.kind === 'understairs' ? ' Kosi paneli imaju označen ugao; plan rezanja koristi pravougaoni obrub.' : ''} Provjeriti spojeve, okove i konačne mjere prije rezanja.`, parts,
     settings: { sheetLength: 2800, sheetWidth: 2070, defaultMaterial: config.body, defaultMaterialName: config.bodyName } };
 }

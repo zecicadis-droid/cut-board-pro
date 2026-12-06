@@ -32,7 +32,17 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const editId = demo ? null : searchParams.get('project');
   const savedPlan = editId ? getProject(editId)?.furniturePlan : undefined;
   const [edgePolicy, setEdgePolicy] = useState(() => (editId ? getProject(editId)?.settings.edgePolicy : undefined) ?? settings.edgePolicy ?? DEFAULT_EDGE_POLICY);
-  const [config, setConfig] = useState<KitchenConfig>(() => savedPlan?.config ?? ({ kind: (searchParams.get('kind') && Object.keys(FURNITURE_NAMES).includes(searchParams.get('kind') ?? '') ? searchParams.get('kind') : 'straight') as FurnitureKind, ceilingHeight: 2600, length: searchParams.get('kind') === 'sideboard' ? 1200 : ['closet','wardrobe'].includes(searchParams.get('kind') ?? '') ? 1800 : 3000, height: searchParams.get('kind') === 'sideboard' ? 800 : ['closet','wardrobe'].includes(searchParams.get('kind') ?? '') ? 2100 : 720, depth: searchParams.get('kind') === 'sideboard' ? 450 : ['closet','wardrobe'].includes(searchParams.get('kind') ?? '') ? 600 : 560, sideLength: 2400, aisle: 1200, shelves: 3, uppers: true, body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' }));
+  const [config, setConfig] = useState<KitchenConfig>(() => {
+    if (savedPlan) return savedPlan.config;
+    const requested = searchParams.get('kind') ?? 'straight';
+    const kind = (Object.keys(FURNITURE_NAMES).includes(requested) ? requested : 'straight') as FurnitureKind;
+    const special = kind === 'understairs' || kind === 'ceiling';
+    return { kind, ceilingHeight: 2600, length: special ? 2400 : kind === 'sideboard' ? 1200 : ['closet','wardrobe'].includes(kind) ? 1800 : 3000,
+      height: special ? 2400 : kind === 'sideboard' ? 800 : ['closet','wardrobe'].includes(kind) ? 2100 : 720,
+      depth: special || ['closet','wardrobe'].includes(kind) ? 600 : kind === 'sideboard' ? 450 : 560,
+      minHeight: 900, sections: 4, doorCount: 4, sideLength: 2400, aisle: 1200, shelves: 3, uppers: true,
+      body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' };
+  });
   const [lengthInput, setLengthInput] = useState(String(config.length));
   const [heightInput, setHeightInput] = useState(String(config.height ?? 720));
   const [depthInput, setDepthInput] = useState(String(config.depth ?? 560));
@@ -105,12 +115,13 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const changeKind = (value: string) => {
     const nextKind = value as FurnitureKind;
     const nextKitchen = isKitchen(nextKind);
-    const length = nextKitchen ? 3000 : nextKind === 'sideboard' ? 1200 : 1800;
-    const height = nextKitchen ? 720 : nextKind === 'sideboard' ? 800 : 2100;
-    const depth = nextKitchen ? 560 : nextKind === 'sideboard' ? 450 : 600;
-    const next = { ...config, kind: nextKind, length, height, depth };
+    const special = nextKind === 'understairs' || nextKind === 'ceiling';
+    const length = special ? 2400 : nextKitchen ? 3000 : nextKind === 'sideboard' ? 1200 : 1800;
+    const height = special ? 2400 : nextKitchen ? 720 : nextKind === 'sideboard' ? 800 : 2100;
+    const depth = special ? 600 : nextKitchen ? 560 : nextKind === 'sideboard' ? 450 : 600;
+    const next = { ...config, kind: nextKind, length, height, depth, minHeight: 900, sections: 4, doorCount: 4 };
     setConfig(next);
-    setLengthInput(String(length)); setHeightInput(String(height)); setDepthInput(String(depth));
+    setLengthInput(String(length)); setHeightInput(String(height)); setDepthInput(String(depth)); setMinHeightInput('900'); setSectionsInput('4'); setDoorCountInput('4');
     setRuns(createLayout(next)); setDoorsOpen(false); setFronts(true); setError(''); setReset(v => v + 1);
   };
   const exportProject = (): Project => {
@@ -151,12 +162,14 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
             <Label htmlFor="kitchen-length">{kitchen ? 'Dužina A (mm)' : 'Širina (mm)'}</Label>
             <Input id="kitchen-length" type="number" inputMode="numeric" min="300" max="10000" step="1" value={lengthInput} onChange={e => setLengthInput(e.target.value)} className="h-12 text-lg" />
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2"><Label htmlFor="furniture-height">{kitchen ? 'Visina korpusa' : 'Visina'} (mm)</Label><Input id="furniture-height" type="number" min="300" max={kitchen ? 1000 : 2800} value={heightInput} onChange={e => setHeightInput(e.target.value)} className="h-12" /></div>
+              <div className="space-y-2"><Label htmlFor="furniture-height">{kind === 'understairs' ? 'Najveća visina' : kitchen ? 'Visina korpusa' : 'Visina'} (mm)</Label><Input id="furniture-height" type="number" min="300" max={kitchen ? 1000 : 2800} value={heightInput} onChange={e => setHeightInput(e.target.value)} className="h-12" /></div>
               <div className="space-y-2"><Label htmlFor="furniture-depth">Dubina (mm)</Label><Input id="furniture-depth" type="number" min="350" max="800" value={depthInput} onChange={e => setDepthInput(e.target.value)} className="h-12" /></div>
             </div>
+            {kind === 'understairs' && <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor="min-height">Najmanja visina (mm)</Label><Input id="min-height" type="number" min="300" max={Number(heightInput) - 1} value={minHeightInput} onChange={e=>setMinHeightInput(e.target.value)} className="h-12" /></div><div className="space-y-2"><Label htmlFor="sections">Broj sekcija</Label><Input id="sections" type="number" min="1" max="10" value={sectionsInput} onChange={e=>setSectionsInput(e.target.value)} className="h-12" /></div></div>}
+            {kind === 'ceiling' && <div className="space-y-2"><Label htmlFor="door-count">Broj vrata</Label><Input id="door-count" type="number" min="2" max="8" value={doorCountInput} onChange={e=>setDoorCountInput(e.target.value)} className="h-12" /></div>}
             {['l', 'u', 'parallel'].includes(kind) && <div className="space-y-2"><Label htmlFor="side-length">{kind === 'u' ? 'Dužina B i C' : 'Dužina B'} (mm)</Label><Input id="side-length" type="number" min={Number(depthInput) + 340} max="6000" value={sideInput} onChange={e => setSideInput(e.target.value)} className="h-12" /></div>}
             {kind === 'parallel' && <div className="space-y-2"><Label htmlFor="aisle">Prolaz (mm)</Label><Input id="aisle" type="number" min="900" max="2500" value={aisleInput} onChange={e => setAisleInput(e.target.value)} className="h-12" /></div>}
-            {!kitchen && <div className="space-y-2"><Label htmlFor="shelves">Police po odjeljku</Label><Input id="shelves" type="number" min="0" max="8" value={shelvesInput} onChange={e => setShelvesInput(e.target.value)} className="h-12" /></div>}
+            {!kitchen && kind !== 'understairs' && <div className="space-y-2"><Label htmlFor="shelves">Police po odjeljku</Label><Input id="shelves" type="number" min="0" max="8" value={shelvesInput} onChange={e => setShelvesInput(e.target.value)} className="h-12" /></div>}
             <Button type="submit" className="h-12 w-full"><Box className="h-4 w-4 mr-2" />Izradi</Button>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </form>
@@ -170,7 +183,9 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
           </div>
           <EdgePolicyControls value={edgePolicy} onChange={setEdgePolicy} />
           <details className="text-sm border-t border-border pt-3"><summary className="cursor-pointer font-medium">Konstrukcija i mjere</summary><div className="text-muted-foreground mt-3 space-y-2">
-            <p>Korpus i fronte 18 mm; leđa HDF 3 mm. Fronte s razmakom 2 mm. {kitchen ? `Donji korpus ${config.height} × ${config.depth} mm, nogice 150 mm. Gornji korpus 720 × 320 mm, donja visina 1450 mm. Radna ploča 38 mm.` : `${config.length} × ${config.height} × ${config.depth} mm. Vrata na šarkama; jednaki odjeljci širine do 600 mm.`}</p>
+            <p>Korpus i fronte 18 mm; leđa HDF 3 mm. Fronte s razmakom 2 mm. {kitchen ? `Donji korpus ${config.height} × ${config.depth} mm, nogice 150 mm. Gornji korpus 720 × 320 mm, donja visina 1450 mm. Radna ploča 38 mm.` : `${config.length} × ${config.height} × ${config.depth} mm. Vrata na šarkama; jednaki odjeljci.`}</p>
+            {kind === 'understairs' && <p>Kosina ide od {config.height} mm lijevo do {config.minHeight} mm desno. Krojna lista navodi lijevu i desnu visinu, ugao i pravougaoni obrub za slaganje na ploči. Kosa fronta iznad ladica zatvara preostali trokut.</p>}
+            {kind === 'ceiling' && <p>Broj vanjskih vrata: {config.doorCount ?? 4}. Za svaki odjeljak posebno odaberite police, vješalice ili unutrašnje ladice. Ostavite montažni zazor prema stvarnoj visini prostora.</p>}
             {['l', 'u'].includes(kind) && <p>Ugaoni elementi {cornerSize(config)} × {cornerSize(config)} mm imaju L police i pristup s dvije strane. Gornji elementi povezani su ugaonim korpusom. Ugaone šarke i spojeve provjeriti prema odabranom okovu.</p>}
             <p className="text-foreground">Idejni nacrt: uređaji nisu pločasti materijal. Otvori su označeni, a radna ploča navedena kao puni pravougaoni komad. Prije rezanja provjerite šablone uređaja, spojeve, vodilice, bušenja i kant odbitak. Okovi su procijenjeni zasebno; provjerite izbor prije narudžbe. Visoki elementi imaju dvije etaže fronti i soklu do poda; ostavite montažni zazor pri plafonu prema stvarnim mjerama.</p>
           </div></details>

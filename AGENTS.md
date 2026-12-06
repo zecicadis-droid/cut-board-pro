@@ -11,3 +11,4 @@
 - Resolve per-edge banding and grouped lengths in a shared pure TypeScript module for screen, PDF and invoice consistency; retain legacy edge counts and never subtract band thickness from stock dimensions.
 - Share locally generated illustrative decor bitmaps between swatches and PBR surfaces; map image V to each panel's fabrication length before run rotation so textures cannot change cut dimensions.
 - Keep resized user texture images in the existing owner-scoped settings document for private offline storage and existing Cloud synchronization; dispose GPU maps and reduce texture/shadow resolution on mobile.
+- Keep manual 2D element geometry, snap and collision validation in pure TypeScript; the same saved plan must drive the SVG editor, 3D panels, cut list and PDF elevation.
