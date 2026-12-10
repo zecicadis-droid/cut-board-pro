@@ -106,7 +106,7 @@ function Drawing({ boards, fronts, frontView, reset, palette, onReady, doorsOpen
 
 export default function KitchenScene(props: Props) {
   const mobile = useIsMobile();
-  return <Canvas orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true }}>
+  return <Canvas orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
     <Drawing {...props} />
   </Canvas>;
 }

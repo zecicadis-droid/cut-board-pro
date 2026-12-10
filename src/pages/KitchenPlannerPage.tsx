@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Box, ChevronDown, DoorOpen, DoorClosed, Eye, EyeOff, FileDown, List, RotateCcw, Save, Table2 } from 'lucide-react';
+import { ArrowLeft, Box, ChevronDown, DoorOpen, DoorClosed, Eye, EyeOff, FileDown, List, RotateCcw, Save, Sparkles, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +21,7 @@ import { storageKey } from '@/lib/workshop-storage';
 import { EdgePolicyControls, EdgeSummary } from '@/components/EdgeBandingControls';
 import { DEFAULT_EDGE_POLICY, kantText } from '@/lib/edge-banding';
 import { DecorSwatch } from '@/components/DecorSwatch';
+import AiRenderDialog, { captureScene } from '@/components/AiRenderDialog';
 
 const KitchenScene = lazy(() => import('@/components/KitchenScene'));
 
@@ -64,6 +65,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const [frontView, setFrontView] = useState(false);
   const [reset, setReset] = useState(0);
   const [palette, setPalette] = useState<KitchenPalette | null>(null);
+  const [renderOpen, setRenderOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -198,6 +200,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
               <Button variant={frontView ? 'secondary' : 'outline'} size="icon" title="Pogled sprijeda" aria-label="Pogled sprijeda" onClick={() => setFrontView(true)}><List className="w-4 h-4" /></Button>
               <Button variant="outline" size="icon" title={fronts ? 'Sakrij fronte' : 'Prikaži fronte'} aria-label={fronts ? 'Sakrij fronte' : 'Prikaži fronte'} onClick={() => setFronts(v => !v)}>{fronts ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</Button>
               <Button variant="outline" size="icon" title="Vrati pogled" aria-label="Vrati pogled" onClick={() => setReset(v => v + 1)}><RotateCcw className="w-4 h-4" /></Button>
+              <Button variant="secondary" size="sm" title="AI render za ponudu" aria-label="AI render" onClick={() => setRenderOpen(true)}><Sparkles className="w-4 h-4 mr-1" />AI render</Button>
             </div>
           </div>
           <div className="flex justify-between items-center gap-2 px-4 py-2 border-b border-border bg-card"><Button variant="ghost" size="sm" onClick={()=>document.getElementById('furniture-layout')?.scrollIntoView({block:'start'})}><List className="w-4 h-4 mr-2" />Uredi raspored</Button><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori fronte' : 'Otvori fronte'}</Button></div>
@@ -230,6 +233,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
         <EdgeSummary parts={parts} policy={edgePolicy} />
       </section>
     </main>
+    <AiRenderDialog open={renderOpen} onOpenChange={setRenderOpen} projectId={editId ?? 'kitchen-preview'} screenshot={() => captureScene(sceneRef.current?.querySelector('canvas') ?? null)} />
     <MaterialSelect open={materialTarget !== null} onOpenChange={open => { if (!open) setMaterialTarget(null); }} selectedMaterial={materialTarget === 'body' ? config.body : config.front} onSelect={material => {
       if (materialTarget === 'body') setConfig(prev => ({ ...prev, body: material.id, bodyName: material.name }));
       else if (materialTarget === 'front') setConfig(prev => ({ ...prev, front: material.id, frontName: material.name }));
