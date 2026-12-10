@@ -1,0 +1,10 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Single-page app: every unknown path serves the app so routes like
+# /account (sign-in) work after a direct visit or page refresh.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
