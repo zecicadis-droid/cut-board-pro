@@ -4,6 +4,7 @@ import { ArrowLeft, Cloud, RefreshCw, LogOut, Save, Download } from 'lucide-reac
 import { LovableMark } from '@lovable.dev/cloud-auth-js/react';
 import { lovable } from '@/integrations/lovable';
 import { supabase } from '@/integrations/supabase/client';
+import type { Provider } from '@supabase/supabase-js';
 import { useWorkshopCloud } from '@/contexts/WorkshopCloud';
 import { useProjects } from '@/hooks/useProjects';
 import { storageKey, writeDocument } from '@/lib/workshop-storage';
@@ -41,9 +42,19 @@ export default function AccountPage({ reset = false }: { reset?: boolean }) {
     } catch(error) { setMessage(error instanceof Error ? error.message : 'Zahtjev nije uspio. Pokušajte ponovo.'); }
     finally { setBusy(false); }
   };
+  // The Lovable OAuth broker (~oauth/initiate) exists only on Lovable hosting;
+  // elsewhere the Google button goes straight through the database auth instead.
+  const lovableBrokerAvailable = ['lovableproject.com','lovableproject-dev.com','lovable.app','gpt-eng.com','gptengineer.run'].some(z => window.location.hostname === z || window.location.hostname.endsWith('.' + z));
   const oauth = async (provider:'google'|'lovable') => {
     setBusy(true); setMessage('');
-    try { const result=await lovable.auth.signInWithOAuth(provider,{redirect_uri:window.location.origin}); if(result.error) { setMessage('Prijava nije uspjela. Pokušajte ponovo.'); return; } if(!result.redirected) navigate('/'); }
+    try {
+      if (provider === 'google') {
+        const {error} = await supabase.auth.signInWithOAuth({provider:'google' as Provider, options:{redirectTo:window.location.origin}});
+        if(error) setMessage('Prijava nije uspjela. Pokušajte ponovo.');
+        return;
+      }
+      const result=await lovable.auth.signInWithOAuth(provider,{redirect_uri:window.location.origin}); if(result.error) { setMessage('Prijava nije uspjela. Pokušajte ponovo.'); return; } if(!result.redirected) navigate('/');
+    }
     catch { setMessage('Prijava nije uspjela. Pokušajte ponovo.'); } finally {setBusy(false);}
   };
   const importLocal = async () => {
@@ -62,7 +73,7 @@ export default function AccountPage({ reset = false }: { reset?: boolean }) {
       {cloud.conflicts.length>0 && <div className="space-y-3 border-y border-border py-4"><p className="text-sm">Isti podaci mijenjani su na više uređaja. Odaberite verziju; druga ostaje u lokalnoj sigurnosnoj kopiji.</p><div className="flex flex-wrap gap-2">{(['local','cloud'] as const).map(choice=><Button key={choice} variant="outline" onClick={()=> { if(window.confirm('Zamijeniti drugu verziju odabranom?')) void cloud.resolve(choice).catch(()=>toast.error('Promjena nije uspjela.')); }}>{choice==='local'?'Zadrži ovu verziju':'Preuzmi Cloud verziju'}</Button>)}</div></div>}
       <div className="space-y-3"><Button variant="outline" className="w-full" disabled={cloud.status==='syncing'} onClick={()=>void cloud.sync()}><RefreshCw/>Sinhronizuj sada</Button><Button variant="outline" className="w-full" onClick={()=>void importLocal()}><Download/>Dodaj lokalne projekte računu</Button><Button variant="secondary" className="w-full" onClick={async()=> { const {error}=await supabase.auth.signOut(); if(error) toast.error('Odjava nije uspjela.'); else navigate('/'); }}><LogOut/>Odjavi se</Button></div>
     </> : <><h2 className="text-2xl font-bold">{reset?'Postavite novu lozinku':mode==='signup'?'Otvorite račun':mode==='forgot'?'Zaboravljena lozinka':'Prijava'}</h2>{reset && !recovery ? <><p className="text-sm text-muted-foreground">Otvorite link iz emaila za promjenu lozinke.</p><Button onClick={()=>navigate('/account')}>Povratak na prijavu</Button></> : <form onSubmit={submit} className="space-y-4">{!reset && mode==='signup' && <div className="space-y-2"><Label htmlFor="signup-name">Ime</Label><Input id="signup-name" required value={displayName} onChange={e=>setDisplayName(e.target.value)} autoComplete="name"/></div>}{!reset && <div className="space-y-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" required value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" className="h-12"/></div>}{(reset || mode!=='forgot') && <div className="space-y-2"><Label htmlFor="password">Lozinka</Label><Input id="password" type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='login'&&!reset?'current-password':'new-password'} className="h-12"/></div>}<Button className="w-full h-12" disabled={busy}>{busy?'Molimo sačekajte…':reset?'Spremi lozinku':mode==='signup'?'Registruj se':mode==='forgot'?'Pošalji link':'Prijavi se'}</Button></form>}
-      {!reset && mode!=='forgot' && <div className="space-y-3"><Button variant="outline" className="google-auth w-full h-12" disabled={busy} onClick={()=>void oauth('google')}><GoogleMark/>Nastavi s Googleom</Button><Button variant="outline" className="w-full h-12" disabled={busy} onClick={()=>void oauth('lovable')}><LovableMark/>Nastavi s Lovableom</Button></div>}
+      {!reset && mode!=='forgot' && <div className="space-y-3"><Button variant="outline" className="google-auth w-full h-12" disabled={busy} onClick={()=>void oauth('google')}><GoogleMark/>Nastavi s Googleom</Button>{lovableBrokerAvailable && <Button variant="outline" className="w-full h-12" disabled={busy} onClick={()=>void oauth('lovable')}><LovableMark/>Nastavi s Lovableom</Button>}</div>}
       {!reset && <div className="flex flex-wrap justify-center gap-2"><Button variant="link" onClick={()=>{setMode(mode==='signup'?'login':'signup');setMessage('');}}>{mode==='signup'?'Imam račun':'Otvori račun'}</Button><Button variant="link" onClick={()=>{setMode(mode==='forgot'?'login':'forgot');setMessage('');}}>{mode==='forgot'?'Prijava':'Zaboravljena lozinka'}</Button></div>}
     </>}{message && <p role="status" className="text-sm break-words">{message}</p>}
   </main></div>;

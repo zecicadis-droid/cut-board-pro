@@ -10,7 +10,7 @@
 
 ## Brand personality & voice
 
-- No explicit brand context; replies patient, reassuring, plain-language — user has shown frustration during earlier startup/auth failures.
+- No explicit brand context; replies patient, reassuring, plain-language — user has shown repeated frustration during startup/auth failures; emphasize exact root cause found, not guessing.
 
 ## Visual design & UX direction
 
@@ -23,16 +23,16 @@
 - Build "command not found" (vite) failures = dependency install-state issue; full install required before build in deploy env.
 - Empty DB earlier caused by unapplied migration; for DB failures, first check schema/migrations applied.
 - Recurring black screen at startup: Supabase URL/anon key not injected at build time; hard in-code fallback added (anon keys are public). Pattern: prefer in-code config fallbacks over environment reliance.
-- Test suite: 74 automated tests, all passing (re-verified after AI render work and SPA routing fix).
-- AI render architecture: `render_history` table (owner-scoped RLS) + private `ai-renders` storage bucket; `ai-render` edge function (JWT-verified) validates style/angle against allowlist, enforces 5 renders/month quota server-side, calls image AI, stores result, returns signed URL. Requires signed-in user.
+- Test suite: 74 automated tests, all passing.
+- AI render architecture: `render_history` table (owner-scoped RLS) + private `ai-renders` storage bucket; `ai-render` edge function (JWT-verified) validates style/angle allowlist, enforces 5 renders/month quota server-side, calls image AI, returns signed URL. Requires signed-in user.
 - Canvas snapshot needed `preserveDrawingBuffer: true` (canvas uses `frameloop="demand"`).
-- **Netlify SPA routing fix**: direct navigation/refresh on `/account` (and other routes) returned Netlify 404 because Netlify didn't know it's a single-page app. Added a redirect rule: non-file paths serve the app entry. This was blocking sign-in entirely; user must redeploy for the fix to take effect.
+- Netlify SPA routing: redirect rule added (non-file paths serve app entry) to fix 404 on direct navigation/refresh to `/account`.
+- **Google OAuth fix**: "Nastavi s Googleom"/"Nastavi s Lovableom" used a Lovable-platform-only intermediary path (`/~oauth/initiate`) that 404s on Netlify. Fixed: Google sign-in now goes directly through Supabase auth (hosting-agnostic); Lovable button hidden on Netlify (only shown where it can work). Email/password, registration, and password reset were unaffected. Requires Google provider enabled in Supabase project.
 - Key constraint: no image-generation AI key configured — render flow shows "service unavailable" until the generative-image service is enabled; auth, quota, and history work independently.
 
 ## Open questions & assumptions
 
-- Confirm with user that redeploy resolves the `/account` 404 and sign-in works.
-- Verify the in-code Supabase fallback resolved the earlier black screen; otherwise restart diagnosis.
+- Verify after redeploy: SPA routing fix (no 404 on `/account`), Google sign-in works (needs Google provider enabled in Supabase; ask for exact error text if not), and earlier black screen resolved by the in-code Supabase fallback.
 - Unconfirmed: Tailwind configured; full feature scope beyond profiles/workshop sync; offline/PWA behavior.
 - Whether bundle splitting should be prioritized to silence Vite chunk warnings.
 - When/whether the image AI service key will be enabled — blocks the feature's core value.
