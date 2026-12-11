@@ -134,3 +134,5 @@ Deno.serve(async (req: Request) => {
   const { data } = await admin.storage.from('ai-renders').createSignedUrl(path, 3600);
   return json({ path, imageUrl: data?.signedUrl ?? null, used: used + 1, limit: MONTHLY_LIMIT });
 });
+
+// redeploy: verify_jwt=false so guest requests (no token) reach the function

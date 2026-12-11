@@ -1,4 +1,6 @@
 project_id = "pwyuyqtcwcedoeplvowz"
 
 [functions.ai-render]
-verify_jwt = true
+# The function validates the session itself and supports guests without a
+# token, so the gateway-level JWT check must stay off.
+verify_jwt = false
