@@ -11,6 +11,7 @@ const CORS_HEADERS = {
 
 const MONTHLY_LIMIT = 5;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STYLES = ['moderan', 'klasican', 'minimalistican', 'industrijski'] as const;
 const ANGLES = ['prednji', 'izometrijski', 'iz-ugla-sobe'] as const;
 
@@ -36,20 +37,22 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   const authHeader = req.headers.get('Authorization') ?? '';
+  const hasAuthHeader = authHeader.startsWith('Bearer ') && authHeader.length > 'Bearer '.length;
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
     Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-    { global: { headers: { Authorization: authHeader } } },
+    { global: { headers: hasAuthHeader ? { Authorization: authHeader } : {} } },
   );
 
+  // Signed-in users are quota-tracked by user id; visitors by a random
+  // browser-local anon id. A stale/invalid token simply falls back to anon.
   let user: { id: string } | null = null;
-  {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) return json({ error: 'Sign in required' }, 401);
-    user = { id: data.user.id };
+  if (hasAuthHeader) {
+    const { data } = await supabase.auth.getUser();
+    if (data.user) user = { id: data.user.id };
   }
 
-  let body: { projectId?: unknown; style?: unknown; angle?: unknown; screenshot?: unknown };
+  let body: { projectId?: unknown; style?: unknown; angle?: unknown; screenshot?: unknown; anonId?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -60,7 +63,9 @@ Deno.serve(async (req: Request) => {
   const style = typeof body.style === 'string' && (STYLES as readonly string[]).includes(body.style) ? (body.style as (typeof STYLES)[number]) : null;
   const angle = typeof body.angle === 'string' && (ANGLES as readonly string[]).includes(body.angle) ? (body.angle as (typeof ANGLES)[number]) : null;
   const screenshot = typeof body.screenshot === 'string' && body.screenshot.startsWith('data:image/png;base64,') ? body.screenshot : null;
+  const anonId = !user && typeof body.anonId === 'string' && UUID_RE.test(body.anonId) ? body.anonId : null;
   if (!projectId || !style || !angle || !screenshot) return json({ error: 'Invalid input' }, 400);
+  if (!user && !anonId) return json({ error: 'Sign in required' }, 401);
 
   const base64 = screenshot.slice('data:image/png;base64,'.length);
   if (base64.length * 3 / 4 > MAX_IMAGE_BYTES) return json({ error: 'Screenshot too large' }, 413);
@@ -72,17 +77,19 @@ Deno.serve(async (req: Request) => {
   );
 
   // Quota is enforced here, server-side, at the moment of the action.
+  let used = 0;
   {
     const monthStart = new Date();
     monthStart.setUTCDate(1);
     monthStart.setUTCHours(0, 0, 0, 0);
-    const { count, error } = await admin
+    const countQuery = admin
       .from('render_history')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
       .gte('created_at', monthStart.toISOString());
+    const { count, error } = await (user ? countQuery.eq('user_id', user.id) : countQuery.eq('anon_id', anonId!));
     if (error) return json({ error: 'Database unavailable' }, 500);
-    if ((count ?? 0) >= MONTHLY_LIMIT) return json({ error: 'quota', used: count, limit: MONTHLY_LIMIT }, 429);
+    used = count ?? 0;
+    if (used >= MONTHLY_LIMIT) return json({ error: 'quota', used, limit: MONTHLY_LIMIT }, 429);
   }
 
   const apiKey = Deno.env.get('IMAGE_AI_API_KEY');
@@ -108,7 +115,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'unavailable' }, 503);
   }
 
-  const path = `${user.id}/${crypto.randomUUID()}.png`;
+  const path = user ? `${user.id}/${crypto.randomUUID()}.png` : `anon/${anonId}/${crypto.randomUUID()}.png`;
   {
     const { error } = await admin.storage.from('ai-renders').upload(path, Buffer.from(imageData, 'base64'), {
       contentType: 'image/png',
@@ -118,10 +125,12 @@ Deno.serve(async (req: Request) => {
   }
 
   {
-    const { error } = await admin.from('render_history').insert({ user_id: user.id, project_id: projectId, style, angle, image_path: path });
+    const { error } = await admin.from('render_history').insert(
+      user ? { user_id: user.id, project_id: projectId, style, angle, image_path: path } : { anon_id: anonId, project_id: projectId, style, angle, image_path: path },
+    );
     if (error) return json({ error: 'Database unavailable' }, 500);
   }
 
   const { data } = await admin.storage.from('ai-renders').createSignedUrl(path, 3600);
-  return json({ path, imageUrl: data?.signedUrl ?? null });
+  return json({ path, imageUrl: data?.signedUrl ?? null, used: used + 1, limit: MONTHLY_LIMIT });
 });

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, FileImage, ImageIcon, Loader2, Sparkles } from 'lucide-react';
+import { Download, FileImage, ImageIcon, Loader2, Sparkles, ShieldOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
 
 const STYLES = [
   { value: 'moderan', label: 'Moderan' },
@@ -26,9 +27,11 @@ type RenderRow = { id: string; image_path: string; created_at: string; style: st
 
 const MESSAGES = {
   unavailable: 'AI servis za rendere trenutno nije dostupan. Pokušajte kasnije.',
-  quota: 'Dostigli ste mjesečni limit rendera na vašem paketu. Limit se obnavlja prvog dana sljedećeg mjeseca.',
+  quota: 'Dostigli ste mjesečni limit rendera. Limit se obnavlja prvog dana sljedećeg mjeseca.',
   generic: 'Render nije uspio. Pokušajte ponovo.',
 } as const;
+
+const ANON_HINT = 'Prijavite se na račun za historiju svih vaših rendera na svim uređajima.';
 
 export function captureScene(canvas: HTMLCanvasElement | null): string | null {
   if (!canvas) return null;
@@ -69,9 +72,26 @@ export default function AiRenderDialog({ open, onOpenChange, projectId, screensh
   const [message, setMessage] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [history, setHistory] = useState<RenderRow[]>([]);
+  const [anonId, setAnonId] = useLocalStorage<string>('ai-render-anon-id', '');
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
   const urls = useRef<string[]>([]);
 
+  useEffect(() => {
+    if (!open || anonId) return;
+    setAnonId(crypto.randomUUID());
+  }, [open, anonId, setAnonId]);
+
+  useEffect(() => {
+    if (!open) return;
+    void supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session)));
+    return () => sub.subscription.unsubscribe();
+  }, [open]);
+
   const loadHistory = useCallback(async () => {
+    if (signedIn === null) return;
+    if (!signedIn) { setHistory([]); return; }
     const { data } = await supabase
       .from('render_history')
       .select('id, image_path, created_at, style, angle')
@@ -84,7 +104,7 @@ export default function AiRenderDialog({ open, onOpenChange, projectId, screensh
       return { ...row, url: signed?.signedUrl ?? null };
     }));
     setHistory(withUrls);
-  }, [projectId]);
+  }, [projectId, signedIn]);
 
   useEffect(() => {
     if (!open) return;
@@ -104,17 +124,19 @@ export default function AiRenderDialog({ open, onOpenChange, projectId, screensh
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
-      if (!token) { setMessage('Za AI render se prijavite na svoj račun.'); return; }
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-render`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ projectId, style, angle, screenshot: shot }),
+        headers: token
+          ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+          : { 'Content-Type': 'application/json' },
+        body: JSON.stringify(token ? { projectId, style, angle, screenshot: shot } : { projectId, style, angle, screenshot: shot, anonId }),
       });
       if (response.status === 429) { setMessage(MESSAGES.quota); return; }
       if (response.status === 503) { setMessage(MESSAGES.unavailable); return; }
       if (!response.ok) { setMessage(MESSAGES.generic); return; }
       const body = await response.json();
       if (typeof body?.imageUrl !== 'string') { setMessage(MESSAGES.unavailable); return; }
+      if (typeof body?.used === 'number' && typeof body?.limit === 'number') setRemaining(Math.max(0, body.limit - body.used));
       setResult(body.imageUrl);
       void loadHistory();
     } catch {
@@ -170,7 +192,12 @@ export default function AiRenderDialog({ open, onOpenChange, projectId, screensh
             </Select></div>
         </div>
         {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
+        {remaining !== null && remaining > 0 && <p className="text-xs text-muted-foreground">Ostalo je još {remaining} rendera ovog mjeseca.</p>}
         <Button className="w-full h-12" onClick={render}><Sparkles className="h-4 w-4 mr-2" />Izradi render</Button>
+        {!signedIn && <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+          <ShieldOff className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{ANON_HINT}</span>
+        </div>}
         {history.length > 0 && <div className="space-y-2 border-t border-border pt-3">
           <p className="text-sm font-medium">Historija rendera</p>
           <ScrollArea className="h-40">
