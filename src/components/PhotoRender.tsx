@@ -50,19 +50,21 @@ export default function PhotoRender({ scene, camera, samples, onClose }: { scene
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let frame = 0, renderer: WebGLRenderer | undefined, tracer: WebGLPathTracer | undefined;
-    try {
+    let frame = 0, start = 0, closed = false, renderer: WebGLRenderer | undefined, tracer: WebGLPathTracer | undefined;
+    const run = () => { try {
       const small = window.matchMedia('(max-width: 767px)').matches;
       renderer = new WebGLRenderer({ canvas: canvas.current!, preserveDrawingBuffer: true });
       renderer.setPixelRatio(1);
-      renderer.setSize(small ? 960 : 1600, small ? 600 : 1000, false);
+      renderer.setSize(small ? 800 : 1280, small ? 500 : 800, false);
       renderer.toneMapping = ACESFilmicToneMapping;
       const photo = photoScene(scene);
       tracer = new WebGLPathTracer(renderer);
-      tracer.tiles.set(2, 2);
+      tracer.tiles.set(4, 4); // manji komadi posla: stranica ostaje upotrebljiva
+      tracer.bounces = 5;
       tracer.renderDelay = 0; tracer.minSamples = 1; tracer.fadeDuration = 0; tracer.rasterizeScene = false;
       tracer.setScene(photo.scene, photoCamera(camera, photo.furniture, 1.6));
       const step = () => {
+        if (closed) return;
         tracer!.renderSample();
         setDone(Math.min(samples, Math.floor(tracer!.samples)));
         if (tracer!.samples < samples) frame = requestAnimationFrame(step);
@@ -71,8 +73,16 @@ export default function PhotoRender({ scene, camera, samples, onClose }: { scene
     } catch (cause) {
       console.error(cause);
       setError('Ovaj uređaj ne podržava foto render. Probajte na računaru s grafičkom karticom.');
-    }
-    return () => { cancelAnimationFrame(frame); tracer?.dispose(); renderer?.dispose(); };
+    } };
+    // Prvo se iscrta prozor s dugmetom Zatvori, pa tek onda krece tezak posao.
+    start = window.setTimeout(run, 100);
+    return () => {
+      closed = true;
+      window.clearTimeout(start); cancelAnimationFrame(frame);
+      // Biblioteka puca ako se zatvori prije prvog uzorka; to ne smije srusiti aplikaciju.
+      try { tracer?.dispose(); } catch (cause) { console.warn('photo render cleanup', cause); }
+      renderer?.dispose();
+    };
   }, [scene, camera, samples]);
 
   const save = () => {

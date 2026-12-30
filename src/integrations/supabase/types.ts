@@ -17,14 +17,17 @@ export type Database = {
       profiles: {
         Row: {
           display_name: string
+          user_mode: string | null
           id: string
         }
         Insert: {
           display_name?: string
+          user_mode?: string | null
           id: string
         }
         Update: {
           display_name?: string
+          user_mode?: string | null
           id?: string
         }
         Relationships: []

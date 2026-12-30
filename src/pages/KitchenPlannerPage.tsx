@@ -1,6 +1,8 @@
+import CatalogPanel from '@/components/CatalogPanel';
+import PlannerTables from '@/components/PlannerTables';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Box, ChevronDown, DoorOpen, DoorClosed, Eye, EyeOff, FileDown, List, RotateCcw, Save, Sparkles, Table2 } from 'lucide-react';
+import { ArrowLeft, Box, ChevronDown, DoorOpen, DoorClosed, Eye, EyeOff, List, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,7 +29,6 @@ const KitchenScene = lazy(() => import('@/components/KitchenScene'));
 
 export default function KitchenPlannerPage({ demo = false }: { demo?: boolean }) {
   const navigate = useNavigate();
-  useEffect(() => { document.documentElement.classList.add('cad-dark'); return () => document.documentElement.classList.remove('cad-dark'); }, []);
   const [searchParams] = useSearchParams();
   const { settings } = useAppSettings();
   const { createProject, getProject, updateProject } = useProjects();
@@ -160,8 +161,35 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
       </div>
     </header>
     <main className="pb-10">
-      <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] lg:h-[calc(100vh-76px)] border-b border-border">
-        <aside className="lg:overflow-y-auto p-4 lg:p-6 space-y-5 bg-card border-b lg:border-b-0 lg:border-r border-border">
+      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)_300px] lg:h-[calc(100vh-76px)] border-b border-border">
+        <CatalogPanel config={config} runs={runs} onError={m => toast.error(m)} onChange={next => { setRuns(next); setDoorsOpen(false); }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+            {(['body', 'front'] as const).map(role => <div key={role} className="space-y-2">
+              <Label>{role === 'body' ? 'Materijal korpusa' : 'Materijal fronti'}</Label>
+              <Button variant="outline" aria-label={role === 'body' ? 'Materijal korpusa' : 'Materijal fronti'} className="h-auto min-h-12 w-full justify-between py-3 text-left gap-2" onClick={() => setMaterialTarget(role)}><DecorSwatch material={{id:config[role],name:role==='body'?config.bodyName:config.frontName}} image={settings.decorTextures?.[config[role]]} /><span className="whitespace-normal break-words min-w-0 flex-1">{role === 'body' ? config.bodyName : config.frontName}</span><ChevronDown className="h-4 w-4 shrink-0" /></Button>
+            </div>)}
+          </div>
+        </CatalogPanel>
+        <section className="min-w-0 min-h-0 flex flex-col order-first lg:order-none">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-secondary/40">
+            <span className="text-sm font-semibold">{FURNITURE_NAMES[kind]} <span className="font-normal text-muted-foreground">· {config.length} mm</span></span>
+            <div className="flex flex-wrap gap-1">
+              <Button variant="ghost" size="sm" onClick={()=>document.getElementById('furniture-layout')?.scrollIntoView({block:'start'})}><List className="w-4 h-4 mr-2" />Uredi raspored</Button><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori fronte' : 'Otvori fronte'}</Button>
+              <Button variant="outline" size="icon" title={fronts ? 'Sakrij fronte' : 'Prikaži fronte'} aria-label={fronts ? 'Sakrij fronte' : 'Prikaži fronte'} onClick={() => setFronts(v => !v)}>{fronts ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</Button>
+              <Button variant="outline" size="icon" title="Vrati pogled" aria-label="Vrati pogled" onClick={() => setReset(v => v + 1)}><RotateCcw className="w-4 h-4" /></Button>
+              <Button variant="secondary" size="sm" title="AI render za ponudu" aria-label="AI render" onClick={() => setRenderOpen(true)}><Sparkles className="w-4 h-4 mr-1" />AI render</Button>
+            </div>
+          </div>
+          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[420px] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
+            <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
+              {palette && <KitchenScene presentation={renderOpen} boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} materials={config} decorTextures={settings.decorTextures} />}
+            </Suspense>
+          </div>
+          <PlannerTables parts={parts} hardware={hardware} settings={exportProject().settings}
+            warnings={[...(kitchen && filler > 0 ? [`Red A: nepopunjeno ${filler} mm (ispuna).`] : []), ...(validateLayout(config, runs) ? [validateLayout(config, runs)!] : [])]}
+            actions={<><Button variant="outline" size="sm" onClick={() => generatePartsPDF(exportProject())}>PDF</Button><Button variant="outline" size="sm" onClick={() => exportToCSV(exportProject())}>CSV</Button></>} />
+        </section>
+        <aside className="lg:order-3 lg:overflow-y-auto p-4 space-y-5 bg-card border-b lg:border-b-0 lg:border-l border-border">
           <div className="space-y-2"><Label htmlFor="furniture-kind">Vrsta namještaja</Label><Select value={kind} onValueChange={changeKind}><SelectTrigger id="furniture-kind" className="h-12"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(FURNITURE_NAMES).map(([value, name]) => <SelectItem key={value} value={value}>{name}</SelectItem>)}</SelectContent></Select></div>
           <form onSubmit={generate} className="space-y-2">
             <Label htmlFor="kitchen-length">{kitchen ? 'Dužina A (mm)' : 'Širina (mm)'}</Label>
@@ -180,12 +208,6 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
           </form>
           {kitchen && <div className="space-y-2"><Label htmlFor="ceiling-height">Visina plafona (mm)</Label><Input id="ceiling-height" type="number" min="2200" max="2800" value={config.ceilingHeight ?? 2600} onChange={e=> { const h = Number(e.target.value); if (Number.isInteger(h) && h >= 2200 && h <= 2800) setConfig(prev=>({...prev,ceilingHeight:h})); }} className="h-12" /></div>}
           {kitchen && <div className="flex items-center justify-between"><Label htmlFor="upper-cabinets">Gornji elementi</Label><Switch id="upper-cabinets" checked={config.uppers} onCheckedChange={uppers => setConfig(prev => ({ ...prev, uppers }))} /></div>}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
-            {(['body', 'front'] as const).map(role => <div key={role} className="space-y-2">
-              <Label>{role === 'body' ? 'Materijal korpusa' : 'Materijal fronti'}</Label>
-              <Button variant="outline" aria-label={role === 'body' ? 'Materijal korpusa' : 'Materijal fronti'} className="h-auto min-h-12 w-full justify-between py-3 text-left gap-2" onClick={() => setMaterialTarget(role)}><DecorSwatch material={{id:config[role],name:role==='body'?config.bodyName:config.frontName}} image={settings.decorTextures?.[config[role]]} /><span className="whitespace-normal break-words min-w-0 flex-1">{role === 'body' ? config.bodyName : config.frontName}</span><ChevronDown className="h-4 w-4 shrink-0" /></Button>
-            </div>)}
-          </div>
           <EdgePolicyControls value={edgePolicy} onChange={setEdgePolicy} />
           <details className="text-sm border-t border-border pt-3"><summary className="cursor-pointer font-medium">Konstrukcija i mjere</summary><div className="text-muted-foreground mt-3 space-y-2">
             <p>Korpus i fronte 18 mm; leđa HDF 3 mm. Fronte s razmakom 2 mm. {kitchen ? `Donji korpus ${config.height} × ${config.depth} mm, nogice 150 mm. Gornji korpus 720 × 320 mm, donja visina 1450 mm. Radna ploča 38 mm.` : `${config.length} × ${config.height} × ${config.depth} mm. Vrata na šarkama; jednaki odjeljci.`}</p>
@@ -195,44 +217,10 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
             <p className="text-foreground">Idejni nacrt: uređaji nisu pločasti materijal. Otvori su označeni, a radna ploča navedena kao puni pravougaoni komad. Prije rezanja provjerite šablone uređaja, spojeve, vodilice, bušenja i kant odbitak. Okovi su procijenjeni zasebno; provjerite izbor prije narudžbe. Visoki elementi imaju dvije etaže fronti i soklu do poda; ostavite montažni zazor pri plafonu prema stvarnim mjerama.</p>
           </div></details>
         </aside>
-        <section className="min-w-0 min-h-0 flex flex-col order-first lg:order-none">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-secondary/40">
-            <span className="text-sm font-semibold">{FURNITURE_NAMES[kind]} <span className="font-normal text-muted-foreground">· {config.length} mm</span></span>
-            <div className="flex flex-wrap gap-1">
-              <Button variant="ghost" size="sm" onClick={()=>document.getElementById('furniture-layout')?.scrollIntoView({block:'start'})}><List className="w-4 h-4 mr-2" />Uredi raspored</Button><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori fronte' : 'Otvori fronte'}</Button>
-              <Button variant="outline" size="icon" title={fronts ? 'Sakrij fronte' : 'Prikaži fronte'} aria-label={fronts ? 'Sakrij fronte' : 'Prikaži fronte'} onClick={() => setFronts(v => !v)}>{fronts ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</Button>
-              <Button variant="outline" size="icon" title="Vrati pogled" aria-label="Vrati pogled" onClick={() => setReset(v => v + 1)}><RotateCcw className="w-4 h-4" /></Button>
-              <Button variant="secondary" size="sm" title="AI render za ponudu" aria-label="AI render" onClick={() => setRenderOpen(true)}><Sparkles className="w-4 h-4 mr-1" />AI render</Button>
-            </div>
-          </div>
-          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[420px] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
-            <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
-              {palette && <KitchenScene presentation={renderOpen} boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} materials={config} decorTextures={settings.decorTextures} />}
-            </Suspense>
-          </div>
-          <div className="grid grid-cols-3 divide-x divide-border border-t border-border bg-card py-2 text-center">
-            <div><p className="font-semibold text-lg">{boards.length}</p><p className="text-xs text-muted-foreground">Komada</p></div>
-            <div><p className="font-semibold text-lg">{area.toFixed(2)} m²</p><p className="text-xs text-muted-foreground">Ukupna površina</p></div>
-            <div><p className="font-semibold text-lg">{kitchen ? `${filler} mm` : config.shelves}</p><p className="text-xs text-muted-foreground">{kitchen ? 'Ispuna reda A' : 'Police po odjeljku'}</p></div>
-          </div>
-        </section>
       </div>
       <FurnitureLayoutEditor config={config} runs={runs} onReset={() => { setRuns(createLayout(config)); setReset(v=>v+1); }} onChange={next => { const invalid = validateLayout(config,next); if (invalid) { toast.error(invalid); return; } setRuns(next); setDoorsOpen(false); setReset(v=>v+1); }} />
       {appliances.length > 0 && <section className="px-4 lg:px-6 py-4 border-b border-border"><h2 className="font-semibold mb-2">Uređaji i otvori</h2><ul className="text-sm text-muted-foreground space-y-1">{appliances.map(a=><li key={a.id}>{a.type==='sink'?'Sudoper':a.type==='hob'?'Ploča za kuhanje':a.type==='oven'?'Rerna':'Frižider'} · {a.size[0]} × {a.size[1]} × {a.size[2]} mm</li>)}</ul></section>}
       <div className="px-4 lg:px-6"><HardwareEstimate costs={hardware} onApply={save} /></div>
-      <section className="px-4 lg:px-6 pt-6">
-        <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
-          <h2 className="font-semibold text-lg flex items-center gap-2"><Table2 className="h-5 w-5 text-primary" />Krojna lista <span className="text-sm font-normal text-muted-foreground">{parts.length} stavki</span></h2>
-          <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => generatePartsPDF(exportProject())}><FileDown className="h-4 w-4 mr-2" />PDF</Button><Button variant="outline" size="sm" onClick={() => exportToCSV(exportProject())}><Table2 className="h-4 w-4 mr-2" />CSV</Button><Button size="sm" onClick={save}><Save className="h-4 w-4 mr-2" />Spremi kao projekt</Button></div>
-        </div>
-        <div className="overflow-x-auto border-y border-border">
-          <table className="w-full text-sm text-left min-w-[720px]">
-            <thead className="bg-secondary/60 text-muted-foreground"><tr>{['Materijal / element', 'U smijeru goda (mm)', 'Kontra smijera goda (mm)', 'Kom', 'Kant'].map(title => <th key={title} className="p-3 font-medium">{title}</th>)}</tr></thead>
-            <tbody>{parts.map(part => <tr key={part.id} className="border-t border-border"><td className="p-3 max-w-[360px]"><p className="font-medium">{part.materialName}</p><p className="text-xs text-muted-foreground mt-1 break-words">{part.notes}</p></td><td className="p-3 tabular-nums">{part.length}</td><td className="p-3 tabular-nums">{part.width}</td><td className="p-3 font-semibold tabular-nums">{part.quantity}</td><td className="p-3 whitespace-pre-line min-w-[180px]">{kantText(part, edgePolicy)}</td></tr>)}</tbody>
-          </table>
-        </div>
-        <EdgeSummary parts={parts} policy={edgePolicy} />
-      </section>
     </main>
     <AiRenderDialog open={renderOpen} onOpenChange={setRenderOpen} projectId={editId ?? 'kitchen-preview'} screenshot={() => captureScene(sceneRef.current?.querySelector('canvas') ?? null)} />
     <MaterialSelect open={materialTarget !== null} onOpenChange={open => { if (!open) setMaterialTarget(null); }} selectedMaterial={materialTarget === 'body' ? config.body : config.front} onSelect={material => {

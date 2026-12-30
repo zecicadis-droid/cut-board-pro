@@ -103,7 +103,7 @@ function Drawing({ explode, dimensions, points, hidden, view, xray, selectedId, 
     requestAnimationFrame(onReady);
   });
   return <>
-    <color attach="background" args={['#0e1015']} />
+    <color attach="background" args={['#e9e7e2']} />
     <ambientLight intensity={0.5} />
     <hemisphereLight args={[palette.light, palette.floor, 0.8]} />
     <directionalLight position={[cx - 3, 7, cz + 5]} intensity={2} castShadow shadow-mapSize={mobile ? [512, 512] : [1024, 1024]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={0.012} shadow-bias={-0.0002} shadow-radius={4} />
@@ -121,11 +121,11 @@ function Drawing({ explode, dimensions, points, hidden, view, xray, selectedId, 
       {!explode && appliances.map(a=><FurnitureAppliances key={a.id} appliance={a} palette={palette}/>)}
     </group>
     <mesh rotation-x={-Math.PI / 2} position={[0, -0.015, 0]} receiveShadow>
-      <planeGeometry args={[30, 30]} /><meshStandardMaterial color="#161922" roughness={0.95} />
+      <planeGeometry args={[30, 30]} /><meshStandardMaterial color="#c9ae8b" roughness={0.8} />
     </mesh>
-    <Grid position={[0, -0.012, 0]} args={[30, 30]} cellSize={0.1} cellColor="#232735" sectionSize={1} sectionColor="#3a4052" fadeDistance={40} />
+    <Grid position={[0, -0.012, 0]} args={[30, 30]} cellSize={0.1} cellColor="#b89c79" sectionSize={1} sectionColor="#a88b68" fadeDistance={40} />
     <ContactShadows position={[cx, -0.008, cz]} scale={Math.max(bounds.size[0], bounds.size[2]) + 2} opacity={0.55} blur={2} far={1.5} frames={1} key={`${boards.length}-${bounds.size.join()}`} />
-    {view !== 'left' && view !== 'top' && <mesh position={[cx, 3, cz - bounds.size[2] / 2 - 0.25]} receiveShadow><planeGeometry args={[30, 6]} /><meshStandardMaterial color="#2b3040" roughness={0.9} /></mesh>}
+    {view !== 'left' && view !== 'top' && <mesh position={[cx, 3, cz - bounds.size[2] / 2 - 0.25]} receiveShadow><planeGeometry args={[30, 6]} /><meshStandardMaterial color="#e4e1da" roughness={0.9} /></mesh>}
     {dimensions && !explode && (() => {
       const [w, h, d] = bounds.size, x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, z0 = cz - d / 2, z1 = cz + d / 2;
       return <>
@@ -160,7 +160,7 @@ export default function KitchenScene(props: Props) {
   const total = useMemo(() => boardBounds(props.boards).size.map(v => Math.round(v * 1000)), [props.boards]);
   const chip = (active = false) => `min-h-9 rounded-lg border px-3 text-xs font-medium ${active ? 'border-[#f97316] bg-[#f97316] text-black' : 'border-[#232735] bg-[#161922]/90 text-[#f8fafc] hover:border-[#f97316]'}`;
   const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void host.current?.requestFullscreen?.(); };
-  return <div ref={host} className="relative h-full w-full bg-[#0e1015]">
+  return <div ref={host} className="relative h-full w-full bg-[#e9e7e2]">
     <Canvas onCreated={state => { three.current = state.get; }} orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true, preserveDrawingBuffer: true }} onPointerMissed={() => setPicked(undefined)}>
       <Drawing {...props} reset={props.reset * 1000 + fit} view={view} xray={xray && !props.presentation} selectedId={props.presentation ? undefined : picked} explode={explode && !props.presentation} dimensions={dimensions && !props.presentation} points={props.presentation ? [] : points} hidden={hidden}
         onSelect={(b, point) => { if (measuring) setPoints(p => p.length === 1 ? [p[0], point] : [point]); else setPicked(b.id); }} />
@@ -176,7 +176,7 @@ export default function KitchenScene(props: Props) {
       <button type="button" className={chip()} onClick={() => setFit(v => v + 1)}>Uklopi</button>
       <button type="button" className={chip()} onClick={fullscreen}>Puni ekran</button>
       <button type="button" className={chip()} disabled={xray || explode} title="Brzi pregled" onClick={() => startPhoto(48)}>Foto: brzo</button>
-      <button type="button" className={chip()} disabled={xray || explode} title="Fina slika, traje duže" onClick={() => startPhoto(400)}>Foto: fino</button>
+      <button type="button" className={chip()} disabled={xray || explode} title="Fina slika, traje duže" onClick={() => startPhoto(200)}>Foto: fino</button>
     </div>
     <div className="pointer-events-none absolute bottom-2 left-2 max-w-[70%] rounded-lg border border-[#232735] bg-[#161922]/90 px-3 py-2 text-xs text-[#f8fafc]" aria-live="polite">
       {measuring ? <>{points.length === 1 ? 'Kliknite drugu tačku.' : 'Kliknite dvije tačke. Uglovi i ivice se hvataju sami.'}</> : selected ? <><b className="text-[#f97316]">{selected.label}</b><br />{selected.length} × {selected.width} × {selected.thickness} mm (gotova mjera)</> : <>Ukupno: Š {total[0]} · V {total[1]} · D {total[2]} mm<br />Klik bira dio, dvoklik otvara frontu.</>}

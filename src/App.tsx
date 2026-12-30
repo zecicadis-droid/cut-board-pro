@@ -1,3 +1,4 @@
+import HomePage from './pages/HomePage';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -26,7 +27,7 @@ const App = () => (
         <WorkshopCloudProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<ProjectsPage />} />
+            <Route path="/" element={<HomePage />} />
             <Route path="/index" element={<ProjectsPage />} />
             <Route path="/project/:id" element={<ProjectDetailPage />} />
             <Route path="/project/:id/settings" element={<ProjectSettingsPage />} />
