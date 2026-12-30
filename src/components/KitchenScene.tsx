@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Edges, Environment, Grid, Html, Lightformer, Line, OrbitControls } from '@react-three/drei';
-import { Vector3, type CanvasTexture, type Group, type Object3D } from 'three';
+import PhotoRender from '@/components/PhotoRender';
+import { type Camera, type Scene, Vector3, type CanvasTexture, type Group, type Object3D } from 'three';
 import { boardBounds, type KitchenBoard, type Appliance } from '@/lib/kitchen';
 import FurnitureAppliances from './FurnitureAppliances';
 import { PanelSurface, useDecorMap } from './PanelSurface';
@@ -27,7 +28,9 @@ function Dimension({ from, to, text, color = '#f97316' }: { from: Point; to: Poi
 }
 type View = 'iso' | 'front' | 'top' | 'left';
 const VIEWS: [View, string, string][] = [['iso', '3D', 'Perspektiva'], ['front', 'Sprijeda', 'Pogled sprijeda'], ['top', 'Odozgo', 'Pogled odozgo'], ['left', 'Lijevo', 'Pogled slijeva']];
-interface Props { boards: KitchenBoard[]; length: number; fronts: boolean; frontView: boolean; reset: number; palette: KitchenPalette; onReady: () => void; doorsOpen?: boolean; appliances?: Appliance[]; materials: { body: string; bodyName: string; front: string; frontName: string }; decorTextures?: Record<string, string> }
+interface Props {
+  presentation?: boolean; // cista slika za AI render: bez kota, linija i X-Raya
+  boards: KitchenBoard[]; length: number; fronts: boolean; frontView: boolean; reset: number; palette: KitchenPalette; onReady: () => void; doorsOpen?: boolean; appliances?: Appliance[]; materials: { body: string; bodyName: string; front: string; frontName: string }; decorTextures?: Record<string, string> }
 
 function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle, xray, selected, onSelect, spread }: { spread: Point; xray: boolean; selected: boolean; onSelect: (point: Point) => void; board: KitchenBoard; palette: KitchenPalette; texture?: CanvasTexture; material: { id: string; name: string }; doorsOpen: boolean; cutout?: Appliance; onToggle: () => void }) {
   const pivot = useRef<Group>(null);
@@ -144,6 +147,9 @@ export default function KitchenScene(props: Props) {
   const [xray, setXray] = useState(false);
   const [picked, setPicked] = useState<string>();
   const [fit, setFit] = useState(0);
+  const three = useRef<() => { scene: Scene; camera: Camera }>();
+  const [photo, setPhoto] = useState<{ scene: Scene; camera: Camera; samples: number }>();
+  const startPhoto = (samples: number) => { const state = three.current?.(); if (state) { setXray(false); setExplode(false); setPhoto({ scene: state.scene, camera: state.camera, samples }); } };
   const [explode, setExplode] = useState(false);
   const [dimensions, setDimensions] = useState(true);
   const [measuring, setMeasuring] = useState(false);
@@ -155,8 +161,8 @@ export default function KitchenScene(props: Props) {
   const chip = (active = false) => `min-h-9 rounded-lg border px-3 text-xs font-medium ${active ? 'border-[#f97316] bg-[#f97316] text-black' : 'border-[#232735] bg-[#161922]/90 text-[#f8fafc] hover:border-[#f97316]'}`;
   const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void host.current?.requestFullscreen?.(); };
   return <div ref={host} className="relative h-full w-full bg-[#0e1015]">
-    <Canvas orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true, preserveDrawingBuffer: true }} onPointerMissed={() => setPicked(undefined)}>
-      <Drawing {...props} reset={props.reset * 1000 + fit} view={view} xray={xray} selectedId={picked} explode={explode} dimensions={dimensions} points={points} hidden={hidden}
+    <Canvas onCreated={state => { three.current = state.get; }} orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true, preserveDrawingBuffer: true }} onPointerMissed={() => setPicked(undefined)}>
+      <Drawing {...props} reset={props.reset * 1000 + fit} view={view} xray={xray && !props.presentation} selectedId={props.presentation ? undefined : picked} explode={explode && !props.presentation} dimensions={dimensions && !props.presentation} points={props.presentation ? [] : points} hidden={hidden}
         onSelect={(b, point) => { if (measuring) setPoints(p => p.length === 1 ? [p[0], point] : [point]); else setPicked(b.id); }} />
     </Canvas>
     <div className="absolute left-2 right-2 top-2 flex flex-wrap gap-1">
@@ -169,9 +175,12 @@ export default function KitchenScene(props: Props) {
       {hidden.length > 0 && <button type="button" className={chip()} onClick={() => setHidden([])}>Prikaži sve ({hidden.length})</button>}
       <button type="button" className={chip()} onClick={() => setFit(v => v + 1)}>Uklopi</button>
       <button type="button" className={chip()} onClick={fullscreen}>Puni ekran</button>
+      <button type="button" className={chip()} disabled={xray || explode} title="Brzi pregled" onClick={() => startPhoto(48)}>Foto: brzo</button>
+      <button type="button" className={chip()} disabled={xray || explode} title="Fina slika, traje duže" onClick={() => startPhoto(400)}>Foto: fino</button>
     </div>
     <div className="pointer-events-none absolute bottom-2 left-2 max-w-[70%] rounded-lg border border-[#232735] bg-[#161922]/90 px-3 py-2 text-xs text-[#f8fafc]" aria-live="polite">
       {measuring ? <>{points.length === 1 ? 'Kliknite drugu tačku.' : 'Kliknite dvije tačke. Uglovi i ivice se hvataju sami.'}</> : selected ? <><b className="text-[#f97316]">{selected.label}</b><br />{selected.length} × {selected.width} × {selected.thickness} mm (gotova mjera)</> : <>Ukupno: Š {total[0]} · V {total[1]} · D {total[2]} mm<br />Klik bira dio, dvoklik otvara frontu.</>}
     </div>
+    {photo && <PhotoRender {...photo} onClose={() => setPhoto(undefined)} />}
   </div>;
 }

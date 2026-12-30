@@ -207,7 +207,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
           </div>
           <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[420px] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
-              {palette && <KitchenScene boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} materials={config} decorTextures={settings.decorTextures} />}
+              {palette && <KitchenScene presentation={renderOpen} boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} materials={config} decorTextures={settings.decorTextures} />}
             </Suspense>
           </div>
           <div className="grid grid-cols-3 divide-x divide-border border-t border-border bg-card py-2 text-center">

@@ -89,23 +89,25 @@ Deno.serve(async (req: Request) => {
   }
 
   const apiKey = Deno.env.get('IMAGE_AI_API_KEY');
-  if (!apiKey) return json({ error: 'unavailable' }, 503);
+  if (!apiKey) return json({ error: 'missing_key' }, 503);
 
-  const prompt = `Photorealistic interior render of a furniture piece, ${STYLE_PROMPTS[style]}, ${ANGLE_PROMPTS[angle]}, realistic lighting, high detail, showroom quality. Keep the exact shape, dimensions and layout of the furniture from the reference image.`;
+  const prompt = `Turn this 3D CAD screenshot into a photorealistic interior photograph. Keep the camera angle, proportions, number and position of cabinets, doors, drawers, handles and appliances exactly as shown. Do not add or remove furniture. Keep the colours and wood decors. Remove CAD lines, grid and labels. Style of room, lighting and decoration: ${STYLE_PROMPTS[style]}. Natural daylight, soft shadows, realistic materials, ${ANGLE_PROMPTS[angle] === ANGLE_PROMPTS.prednji ? 'level architectural photo' : 'professional interior photography'}.`;
 
   let imageData: string | null = null;
   try {
     const form = new FormData();
-    form.append('model', 'gpt-image-1');
+    form.append('model', 'gpt-image-2.6-sunburst');
+    form.append('quality', 'high');
     form.append('prompt', prompt);
-    form.append('size', '1024x1024');
+    form.append('size', '1536x1024');
     form.append('image', new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type: 'image/png' }), 'scene.png');
     const response = await fetch('https://api.openai.com/v1/images/edits', {
       method: 'POST', headers: { Authorization: `Bearer ${apiKey}` }, body: form,
     });
     if (!response.ok) {
-      if (response.status === 429) return json({ error: 'rate_limited' }, 429);
-      return json({ error: 'unavailable' }, 503);
+      const failure = await response.json().catch(() => null);
+      console.error('image provider', response.status, failure?.error?.code, failure?.error?.message);
+      return json({ error: 'provider', status: response.status, code: failure?.error?.code ?? failure?.error?.type ?? null }, 502);
     }
     const result = await response.json();
     imageData = result?.data?.[0]?.b64_json ?? null;

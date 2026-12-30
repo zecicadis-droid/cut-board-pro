@@ -123,9 +123,18 @@ export default function AiRenderDialog({ open, onOpenChange, projectId, screensh
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ projectId, style, angle, screenshot: shot }),
       });
-      if (response.status === 429) { setMessage(MESSAGES.quota); return; }
-      if (response.status === 503) { setMessage(MESSAGES.unavailable); return; }
-      if (!response.ok) { setMessage(MESSAGES.generic); return; }
+      if (!response.ok) {
+        // Prikazi stvarni uzrok, da se moze otkloniti.
+        const failure = await response.json().catch(() => null);
+        const reasons: Record<string, string> = {
+          quota: MESSAGES.quota,
+          missing_key: 'Na serveru nije postavljen ključ IMAGE_AI_API_KEY.',
+          provider: `AI servis je odbio zahtjev (${failure?.status} ${failure?.code ?? ''}).`,
+          'Sign in required': ANON_HINT,
+        };
+        setMessage(reasons[failure?.error] ?? (response.status === 404 ? 'Funkcija ai-render nije objavljena.' : `${MESSAGES.generic} (${response.status}: ${failure?.error ?? failure?.message ?? 'nepoznato'})`));
+        return;
+      }
       const body = await response.json();
       if (typeof body?.imageUrl !== 'string') { setMessage(MESSAGES.unavailable); return; }
       if (typeof body?.used === 'number' && typeof body?.limit === 'number') setRemaining(Math.max(0, body.limit - body.used));
