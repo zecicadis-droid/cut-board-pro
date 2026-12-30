@@ -200,6 +200,25 @@ export default function ProjectSettingsPage() {
         </section>
 
         <section className="py-4 mb-6 border-y border-border"><EdgePolicyControls value={settings.edgePolicy ?? appSettings.edgePolicy} onChange={edgePolicy => setSettings(s => ({ ...s, edgePolicy }))} /></section>
+        <section className="card-elevated p-4 mb-6">
+          <h2 className="font-semibold mb-4">Rezanje</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {([['kerf', 'Rez pile (mm)', 4, 10], ['trim', 'Obrez table (mm)', 15, 50]] as const).map(([key, text, fallback, max]) => (
+              <div key={key}>
+                <Label htmlFor={key} className="label-workshop">{text}</Label>
+                <Input id={key} type="number" min={0} max={max} step="0.1" className="input-workshop mt-1"
+                  value={settings[key] ?? fallback}
+                  onChange={e => setSettings(s => ({ ...s, [key]: e.target.value === '' ? undefined : Math.min(max, Math.max(0, Number(e.target.value))) }))} />
+              </div>
+            ))}
+          </div>
+          <label className="flex items-start gap-3 mt-4 text-sm">
+            <input type="checkbox" className="mt-1 h-4 w-4" checked={settings.deductEdge !== false}
+              onChange={e => setSettings(s => ({ ...s, deductEdge: e.target.checked }))} />
+            <span>Aplikacija oduzima kant od rezne mjere. Isključite ako to radi rezni centar.</span>
+          </label>
+        </section>
+
         {/* Brze postavke */}
         <section className="card-elevated p-4">
           <h2 className="font-semibold mb-4">Brze postavke dimenzija</h2>

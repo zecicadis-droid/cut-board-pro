@@ -4,7 +4,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Project, Part, NestingResult, EdgePolicy } from '@/types';
-import { kantText, summarizeEdges } from './edge-banding';
+import { kantText, summarizeEdges, cutSize } from './edge-banding';
 import type { ManualPlan } from './manual-drawing';
 
 // Pomocna funkcija za formatiranje datuma
@@ -95,6 +95,7 @@ export function generatePartsPDF(project: Project): void {
       `${part.width}`,
       getKantText(part, project.settings.edgePolicy),
       part.quantity.toString(),
+      project.settings.deductEdge === false ? sanitizeText('oduzima centar') : `${cutSize(part, project.settings.edgePolicy).length} x ${cutSize(part, project.settings.edgePolicy).width}`,
       sanitizeText(part.notes || '-'),
     ]);
     
@@ -106,6 +107,7 @@ export function generatePartsPDF(project: Project): void {
         sanitizeText('Kontra smijera (mm)'), 
         'Kant', 
         'Kom', 
+        'Rezna mjera', 
         'Napomena'
       ]],
       body: tableData,
@@ -126,9 +128,9 @@ export function generatePartsPDF(project: Project): void {
         0: { cellWidth: 10 },
         1: { cellWidth: 30, halign: 'center' },
         2: { cellWidth: 30, halign: 'center' },
-        3: { cellWidth: 45, halign: 'left' },
-        4: { cellWidth: 15, halign: 'center' },
-        5: { cellWidth: 'auto' },
+        3: { cellWidth: 38, halign: 'left' },
+        4: { cellWidth: 12, halign: 'center' },
+        5: { cellWidth: 26, halign: 'center' },
       },
     });
     
@@ -190,7 +192,7 @@ export function generateNestingPDF(
     doc.text(sanitizeText(`Materijal: ${materialName}`), 14, 30);
   }
   doc.text(
-    sanitizeText(`Potrebno ploca: ${nestingResult.totalSheets} | Efikasnost: ${nestingResult.efficiency.toFixed(1)}%${nestingResult.totalPrice ? ` | Cijena: ${nestingResult.totalPrice.toFixed(2)} KM` : ''}`),
+    sanitizeText(`${project.settings.deductEdge === false ? 'gotove mjere' : 'rezne mjere (kant oduzet)'} | Potrebno ploca: ${nestingResult.totalSheets} | Efikasnost: ${nestingResult.efficiency.toFixed(1)}%${nestingResult.totalPrice ? ` | Cijena: ${nestingResult.totalPrice.toFixed(2)} KM` : ''}`),
     14,
     materialName ? 36 : 30
   );

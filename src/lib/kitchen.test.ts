@@ -53,10 +53,10 @@ describe('Furniture shapes and doors', () => {
     expect(boardsToParts(boards, next).reduce((sum, part) => sum + part.quantity, 0)).toBe(boards.length);
     expect(new Set(boards.map(b => b.id)).size).toBe(boards.length);
   });
-  it('starts an L return after the accessible 960 mm corner zone', () => {
+  it('starts an L return after the 630 mm corner start', () => {
     const boards = generateBoards({ ...config, kind: 'l', sideLength: 2400 }, []);
     const side = boards.find(b => b.label === 'B · D1 · bočna stranica');
-    expect(side?.position[2]).toBe(969);
+    expect(side?.position[2]).toBe(639);
     expect(side?.rotation).toBe(-Math.PI / 2);
     expect(boards.filter(b => b.label.startsWith('C ·'))).toHaveLength(0);
   });
@@ -139,20 +139,18 @@ describe('Editable fabrication layouts', () => {
     expect(boards.some(b=>b.label.startsWith('A · G1'))).toBe(false);
     expect(boards.some(b=>b.label.startsWith('A · G2'))).toBe(true);
   });
-  it('adds an accessible L corner and connects both upper arms with corner shelves', () => {
+  it('adds a blind corner on wall A for an L kitchen', () => {
     const next={...config,kind:'l' as const,sideLength:2400};
     const runs=createLayout(next), boards=drawFurniture(next,runs).boards;
-    expect(runs[0].length).toBe(2040); expect(runs[1].position[1]).toBe(960);
-    expect(boards.filter(b=>b.label.includes('Gornji ugaoni')&&b.hinge)).toHaveLength(2);
-    expect(boards.filter(b=>b.label.includes('Donji ugaoni')&&b.hinge)).toHaveLength(2);
-    expect(boards.filter(b=>b.label.includes('Gornji ugaoni · L polica'))).toHaveLength(6);
-    expect(boards.filter(b=>b.role==='back' && b.label.includes('Ugao')).every(b=>b.thickness===3 && b.length===720)).toBe(true);
+    expect(runs[0].length).toBe(next.length-1000); expect(runs[1].position[1]).toBe(630);
+    expect(boards.filter(b=>b.label.includes('donji slijepi · fronta')).every(b=>b.width===366)).toBe(true);
+    expect(boards.filter(b=>b.role==='back' && b.label.includes('slijepi')).every(b=>b.thickness===3 && b.length===720)).toBe(true);
   });
-  it('adds two accessible corners to the U kitchen without overlapping central units', () => {
+  it('adds two blind corners to the U kitchen', () => {
     const next={...config,kind:'u' as const,sideLength:2400},runs=createLayout(next);
-    expect(runs[0].position[0]).toBe(960); expect(runs[0].length).toBe(1080);
+    expect(runs[0].position[0]).toBe(1000); expect(runs[0].length).toBe(next.length-2000);
     const boards=drawFurniture(next,runs).boards;
-    expect(boards.filter(b=>b.label.includes('Donji ugaoni')&&b.hinge)).toHaveLength(4);
+    expect(boards.filter(b=>b.label.includes('donji slijepi · fronta'))).toHaveLength(2);
     expect(boards.every(b=>b.size.every(v=>v>0))).toBe(true);
   });
   it('rejects oversize layouts and unsuitable appliance widths', () => {

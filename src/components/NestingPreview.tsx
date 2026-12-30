@@ -105,7 +105,7 @@ export function NestingPreview({ project, open, onOpenChange, materialFilter }: 
             return (
             <div key={sheet.id} className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Ploča {sheetIndex + 1} · {sheet.sheetLength} × {sheet.sheetWidth} mm</h3>
+                <h3 className="font-semibold">Ploča {sheetIndex + 1} · {sheet.sheetLength} × {sheet.sheetWidth} mm · {project.settings.deductEdge === false ? 'gotove mjere' : 'rezne mjere (kant oduzet)'}</h3>
                 <span className="text-sm text-muted-foreground">
                   Otpad: {sheet.wastePercentage.toFixed(1)}%
                 </span>

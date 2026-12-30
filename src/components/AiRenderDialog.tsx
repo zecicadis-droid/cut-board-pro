@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
-import { useLocalStorage } from '@/hooks/useLocalStorage';
 
 const STYLES = [
   { value: 'moderan', label: 'Moderan' },
@@ -23,7 +22,7 @@ const ANGLES = [
 ] as const;
 type Angle = (typeof ANGLES)[number]['value'];
 
-type RenderRow = { id: string; image_path: string; created_at: string; style: string; angle: string };
+type RenderRow = { id: string; image_path: string; created_at: string; style: string; angle: string; url?: string | null };
 
 const MESSAGES = {
   unavailable: 'AI servis za rendere trenutno nije dostupan. Pokušajte kasnije.',
@@ -31,7 +30,7 @@ const MESSAGES = {
   generic: 'Render nije uspio. Pokušajte ponovo.',
 } as const;
 
-const ANON_HINT = 'Prijavite se na račun za historiju svih vaših rendera na svim uređajima.';
+const ANON_HINT = 'Za izradu AI rendera potrebna je prijava.';
 
 export function captureScene(canvas: HTMLCanvasElement | null): string | null {
   if (!canvas) return null;
@@ -72,15 +71,9 @@ export default function AiRenderDialog({ open, onOpenChange, projectId, screensh
   const [message, setMessage] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [history, setHistory] = useState<RenderRow[]>([]);
-  const [anonId, setAnonId] = useLocalStorage<string>('ai-render-anon-id', '');
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const urls = useRef<string[]>([]);
-
-  useEffect(() => {
-    if (!open || anonId) return;
-    setAnonId(crypto.randomUUID());
-  }, [open, anonId, setAnonId]);
 
   useEffect(() => {
     if (!open) return;
@@ -124,12 +117,11 @@ export default function AiRenderDialog({ open, onOpenChange, projectId, screensh
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
+      if (!token) { setMessage('Za AI render se prvo prijavite.'); return; }
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-render`, {
         method: 'POST',
-        headers: token
-          ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
-          : { 'Content-Type': 'application/json' },
-        body: JSON.stringify(token ? { projectId, style, angle, screenshot: shot } : { projectId, style, angle, screenshot: shot, anonId }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ projectId, style, angle, screenshot: shot }),
       });
       if (response.status === 429) { setMessage(MESSAGES.quota); return; }
       if (response.status === 503) { setMessage(MESSAGES.unavailable); return; }
@@ -193,7 +185,7 @@ export default function AiRenderDialog({ open, onOpenChange, projectId, screensh
         </div>
         {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
         {remaining !== null && remaining > 0 && <p className="text-xs text-muted-foreground">Ostalo je još {remaining} rendera ovog mjeseca.</p>}
-        <Button className="w-full h-12" onClick={render}><Sparkles className="h-4 w-4 mr-2" />Izradi render</Button>
+        <Button className="w-full h-12" onClick={render} disabled={!signedIn}><Sparkles className="h-4 w-4 mr-2" />Izradi render</Button>
         {!signedIn && <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
           <ShieldOff className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{ANON_HINT}</span>

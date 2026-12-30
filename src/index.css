@@ -315,3 +315,15 @@
 }
 .google-auth { background-color: hsl(var(--google-background)); color: hsl(var(--google-foreground)); border-color: hsl(var(--google-border)); }
 .google-auth:hover { background-color: hsl(var(--google-background)); color: hsl(var(--google-foreground)); }
+
+/* Tamna CAD tema, aktivna dok je otvoren 3D planer. */
+:root.cad-dark {
+  --background: 223 19% 7%; --foreground: 210 40% 98%;
+  --card: 223 21% 11%; --card-foreground: 210 40% 98%;
+  --popover: 223 21% 11%; --popover-foreground: 210 40% 98%;
+  --secondary: 226 22% 16%; --secondary-foreground: 210 40% 98%;
+  --muted: 226 22% 16%; --muted-foreground: 220 12% 68%;
+  --primary: 25 95% 53%; --primary-foreground: 223 19% 7%;
+  --accent: 25 95% 53%; --accent-foreground: 223 19% 7%;
+  --border: 226 22% 18%; --input: 226 22% 22%; --ring: 25 95% 53%;
+}

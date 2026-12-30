@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
-import { type CanvasTexture, type Group } from 'three';
+import { ContactShadows, Edges, Environment, Grid, Html, Lightformer, Line, OrbitControls } from '@react-three/drei';
+import { Vector3, type CanvasTexture, type Group, type Object3D } from 'three';
 import { boardBounds, type KitchenBoard, type Appliance } from '@/lib/kitchen';
 import FurnitureAppliances from './FurnitureAppliances';
 import { PanelSurface, useDecorMap } from './PanelSurface';
@@ -9,9 +9,27 @@ import { textureResolution } from '@/lib/decor-appearance';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 export interface KitchenPalette { stage: string; body: string; front: string; back: string; counter: string; floor: string; light: string; fill: string; grain: string; metal: string; glass: string; porcelain: string; wall: string }
+type Point = [number, number, number];
+// Hvata ugao ili ivicu ploce ako je klik blizu (40 mm po osi).
+function snap(object: Object3D, point: Vector3, size: KitchenBoard['size']): Point {
+  const local = object.worldToLocal(point.clone());
+  (['x', 'y', 'z'] as const).forEach((axis, i) => { const half = size[i] / 2000; if (half - Math.abs(local[axis]) < 0.04) local[axis] = Math.sign(local[axis] || 1) * half; });
+  return object.localToWorld(local).toArray() as Point;
+}
+function Dimension({ from, to, text, color = '#f97316' }: { from: Point; to: Point; text?: string; color?: string }) {
+  const mm = text ?? `${Math.round(new Vector3(...from).distanceTo(new Vector3(...to)) * 1000)} mm`;
+  return <>
+    <Line points={[from, to]} color={color} lineWidth={1.5} depthTest={false} />
+    <Html position={from.map((v, i) => (v + to[i]) / 2) as Point} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+      <span className="whitespace-nowrap rounded bg-[#161922] px-1.5 py-0.5 text-[11px] font-semibold text-[#f8fafc]" style={{ border: `1px solid ${color}` }}>{mm}</span>
+    </Html>
+  </>;
+}
+type View = 'iso' | 'front' | 'top' | 'left';
+const VIEWS: [View, string, string][] = [['iso', '3D', 'Perspektiva'], ['front', 'Sprijeda', 'Pogled sprijeda'], ['top', 'Odozgo', 'Pogled odozgo'], ['left', 'Lijevo', 'Pogled slijeva']];
 interface Props { boards: KitchenBoard[]; length: number; fronts: boolean; frontView: boolean; reset: number; palette: KitchenPalette; onReady: () => void; doorsOpen?: boolean; appliances?: Appliance[]; materials: { body: string; bodyName: string; front: string; frontName: string }; decorTextures?: Record<string, string> }
 
-function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle }: { board: KitchenBoard; palette: KitchenPalette; texture?: CanvasTexture; material: { id: string; name: string }; doorsOpen: boolean; cutout?: Appliance; onToggle: () => void }) {
+function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle, xray, selected, onSelect, spread }: { spread: Point; xray: boolean; selected: boolean; onSelect: (point: Point) => void; board: KitchenBoard; palette: KitchenPalette; texture?: CanvasTexture; material: { id: string; name: string }; doorsOpen: boolean; cutout?: Appliance; onToggle: () => void }) {
   const pivot = useRef<Group>(null);
   const open = doorsOpen;
   const { invalidate } = useThree();
@@ -38,22 +56,23 @@ function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle 
     pivot.current.rotation.y += distance * (1 - Math.exp(-12 * Math.min(delta, 0.05)));
     invalidate();
   });
-  return <group position={board.position.map(v => v / 1000) as [number, number, number]} rotation-y={board.rotation ?? 0}>
+  return <group position={board.position.map((v, i) => v / 1000 + spread[i]) as [number, number, number]} rotation-y={board.rotation ?? 0}>
     <group position-x={offset} ref={pivot}>
       {cutout ? <group>{[
         [board.size[0], board.size[1], (board.size[2]-cutout.size[2])/2, 0, (board.size[2]+cutout.size[2])/4],
         [board.size[0], board.size[1], (board.size[2]-cutout.size[2])/2, 0, -(board.size[2]+cutout.size[2])/4],
         [(board.size[0]-cutout.size[0])/2,board.size[1],cutout.size[2],(board.size[0]+cutout.size[0])/4,0],
         [(board.size[0]-cutout.size[0])/2,board.size[1],cutout.size[2],-(board.size[0]+cutout.size[0])/4,0]
-      ].map(([w,h,d,x,z],i)=><mesh key={i} position={[x/1000,0,z/1000]} castShadow receiveShadow><PanelSurface board={{...board,size:[w,h,d]}} map={texture} id={material.id} name={material.name}/></mesh>)}</group> : <mesh position-x={-offset} castShadow receiveShadow onClick={board.hinge || board.motion ? e => { e.stopPropagation(); onToggle(); invalidate(); } : undefined}>
-        <PanelSurface board={board} map={texture} id={material.id} name={material.name} />
+      ].map(([w,h,d,x,z],i)=><mesh key={i} position={[x/1000,0,z/1000]} castShadow receiveShadow><PanelSurface board={{...board,size:[w,h,d]}} map={texture} id={material.id} name={material.name}/></mesh>)}</group> : <mesh position-x={-offset} castShadow receiveShadow onClick={e => { e.stopPropagation(); if (e.delta < 6) onSelect(snap(e.eventObject, e.point, board.size)); }} onDoubleClick={e => { e.stopPropagation(); if (board.hinge || board.motion) { onToggle(); invalidate(); } }}>
+        {xray ? <><boxGeometry args={board.size.map(v => v / 1000) as [number, number, number]} /><meshStandardMaterial color={selected ? '#f97316' : '#60a5fa'} transparent opacity={selected ? 0.55 : 0.12} depthWrite={false} /></> : <PanelSurface board={board} map={texture} id={material.id} name={material.name} />}
+        <Edges threshold={15} color={selected ? '#f97316' : xray ? '#93c5fd' : '#3f4555'} lineWidth={selected ? 3 : 1} />
       </mesh>}
       {board.role === 'front' && (board.hinge || board.motion) && <mesh position={[board.hinge ? -offset-side*board.size[0]/2500 : 0,0,board.size[2]/2000+0.012]}><boxGeometry args={[board.motion==='drawer'?0.12:0.012,board.motion==='drawer'?0.012:0.12,0.018]}/><meshStandardMaterial color={palette.metal} metalness={0.9} roughness={0.25}/></mesh>}
     </group>
   </group>;
 }
 
-function Drawing({ boards, fronts, frontView, reset, palette, onReady, doorsOpen = false, appliances = [], materials, decorTextures }: Props) {
+function Drawing({ explode, dimensions, points, hidden, view, xray, selectedId, onSelect, boards, fronts, reset, palette, onReady, doorsOpen = false, appliances = [], materials, decorTextures }: Props & { view: View; xray: boolean; selectedId?: string; onSelect: (b: KitchenBoard, point: Point) => void; explode: boolean; dimensions: boolean; points: Point[]; hidden: string[] }) {
   const mobile = useIsMobile();
   const resolution = textureResolution(mobile);
   const bodyMap = useDecorMap(materials.body, materials.bodyName, decorTextures?.[materials.body], resolution);
@@ -67,19 +86,21 @@ function Drawing({ boards, fronts, frontView, reset, palette, onReady, doorsOpen
   const [cx, cy, cz] = bounds.center;
   const signaled = useRef(false);
   useEffect(() => {
-    const span = Math.max(bounds.size[0], bounds.size[2]);
-    camera.position.set(frontView ? cx : cx + span * 0.65, frontView ? cy : cy + 2.5, cz + span * 1.2 + 3);
+    const [w, h, d] = bounds.size, far = Math.max(w, d) * 1.2 + 4;
+    const position: Record<View, [number, number, number]> = { iso: d > 1.2 ? [cx - far * 0.7, cy + 3.2, cz + far] : [cx + Math.max(w, d) * 0.65, cy + 2.5, cz + far], front: [cx, cy, cz + far], top: [cx, cy + far, cz + 0.001], left: [cx - far, cy, cz] };
+    camera.position.set(...position[view]);
     camera.lookAt(cx, cy, cz);
-    if ('zoom' in camera) { camera.zoom = Math.min(size.width / (bounds.size[0] + bounds.size[2] * 0.65 + 1.3), size.height / (bounds.size[1] + bounds.size[2] * 0.5 + 1.2)); camera.updateProjectionMatrix(); }
+    const fit: Record<View, [number, number]> = { iso: [w + d * 0.65, h + d * 0.5], front: [w, h], top: [w, d], left: [d, h] };
+    if ('zoom' in camera) { camera.zoom = Math.min(size.width / (fit[view][0] + 0.5), size.height / (fit[view][1] + 0.8)); camera.updateProjectionMatrix(); }
     invalidate();
-  }, [camera, size.width, size.height, bounds, cx, cy, cz, frontView, reset, invalidate]);
+  }, [camera, size.width, size.height, bounds, cx, cy, cz, view, reset, invalidate]);
   useFrame(() => {
     if (signaled.current) return;
     signaled.current = true;
     requestAnimationFrame(onReady);
   });
   return <>
-    <color attach="background" args={[palette.stage]} />
+    <color attach="background" args={['#0e1015']} />
     <ambientLight intensity={0.5} />
     <hemisphereLight args={[palette.light, palette.floor, 0.8]} />
     <directionalLight position={[cx - 3, 7, cz + 5]} intensity={2} castShadow shadow-mapSize={mobile ? [512, 512] : [1024, 1024]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={0.012} shadow-bias={-0.0002} shadow-radius={4} />
@@ -88,25 +109,69 @@ function Drawing({ boards, fronts, frontView, reset, palette, onReady, doorsOpen
       <Lightformer intensity={1} color={palette.fill} position={[-5, 1, 1]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
     </Environment>
     <group>
-      {boards.filter(b => fronts || b.role !== 'front').map(board => {
+      {boards.filter(b => (fronts || b.role !== 'front') && !hidden.includes(b.id)).map(board => {
         const key = board.motionGroup ?? board.id;
         const material = board.role === 'body' ? {id:materials.body,name:materials.bodyName} : board.role === 'front' ? {id:materials.front,name:materials.frontName} : {id:`kitchen-${board.role}`,name:board.role==='counter'?'Beton tamni':'HDF leđa'};
         const map = board.role === 'body' ? bodyMap : board.role === 'front' ? frontMap : board.role === 'back' ? backMap : counterMap;
-        return <Panel key={`${reset}-${board.id}`} board={board} palette={palette} material={material} texture={map} doorsOpen={toggled[key] ? !doorsOpen : doorsOpen} onToggle={()=>setToggled(prev=>({...prev,[key]:!prev[key]}))} cutout={board.role==='counter' ? appliances.find(a=>a.id===board.moduleId && (a.type==='sink'||a.type==='hob')) : undefined} />;
+        return <Panel key={`${reset}-${board.id}`} board={board} palette={palette} material={material} texture={map} xray={xray} selected={board.id === selectedId} onSelect={point => onSelect(board, point)} spread={(explode ? board.position.map((v, i) => (v / 1000 - bounds.center[i]) * 0.4) : [0, 0, 0]) as Point} doorsOpen={toggled[key] ? !doorsOpen : doorsOpen} onToggle={()=>setToggled(prev=>({...prev,[key]:!prev[key]}))} cutout={board.role==='counter' ? appliances.find(a=>a.id===board.moduleId && (a.type==='sink'||a.type==='hob')) : undefined} />;
       })}
-      {appliances.map(a=><FurnitureAppliances key={a.id} appliance={a} palette={palette}/>)}
+      {!explode && appliances.map(a=><FurnitureAppliances key={a.id} appliance={a} palette={palette}/>)}
     </group>
     <mesh rotation-x={-Math.PI / 2} position={[0, -0.015, 0]} receiveShadow>
-      <planeGeometry args={[30, 30]} /><meshStandardMaterial color={palette.floor} roughness={0.95} />
+      <planeGeometry args={[30, 30]} /><meshStandardMaterial color="#161922" roughness={0.95} />
     </mesh>
-    <mesh position={[cx, 3, cz - bounds.size[2] / 2 - 0.25]} receiveShadow><planeGeometry args={[30, 6]} /><meshStandardMaterial color={palette.wall} roughness={0.9} /></mesh>
-    <OrbitControls key={`${frontView}-${reset}`} makeDefault target={bounds.center} enableDamping={false} enablePan minZoom={10} maxZoom={450} maxPolarAngle={Math.PI / 2 - 0.02} />
+    <Grid position={[0, -0.012, 0]} args={[30, 30]} cellSize={0.1} cellColor="#232735" sectionSize={1} sectionColor="#3a4052" fadeDistance={40} />
+    <ContactShadows position={[cx, -0.008, cz]} scale={Math.max(bounds.size[0], bounds.size[2]) + 2} opacity={0.55} blur={2} far={1.5} frames={1} key={`${boards.length}-${bounds.size.join()}`} />
+    {view !== 'left' && view !== 'top' && <mesh position={[cx, 3, cz - bounds.size[2] / 2 - 0.25]} receiveShadow><planeGeometry args={[30, 6]} /><meshStandardMaterial color="#2b3040" roughness={0.9} /></mesh>}
+    {dimensions && !explode && (() => {
+      const [w, h, d] = bounds.size, x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+      return <>
+        <Dimension from={[x0, y1 + 0.15, z1]} to={[x1, y1 + 0.15, z1]} />
+        {view !== 'top' && <Dimension from={[x1 + 0.15, y0, z1]} to={[x1 + 0.15, y1, z1]} />}
+        {view !== 'front' && <Dimension from={[x0 - 0.15, y0, z0]} to={[x0 - 0.15, y0, z1]} />}
+      </>;
+    })()}
+    {points.map((p, i) => <mesh key={i} position={p} renderOrder={10}><sphereGeometry args={[0.018, 12, 12]} /><meshBasicMaterial color="#10b981" depthTest={false} /></mesh>)}
+    {points.length === 2 && <Dimension from={points[0]} to={points[1]} color="#10b981" />}
+    <OrbitControls key={`${view}-${reset}`} makeDefault target={bounds.center} enableDamping={false} enablePan minZoom={10} maxZoom={450} maxPolarAngle={Math.PI / 2} />
   </>;
 }
 
 export default function KitchenScene(props: Props) {
   const mobile = useIsMobile();
-  return <Canvas orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
-    <Drawing {...props} />
-  </Canvas>;
+  const host = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>(props.frontView ? 'front' : 'iso');
+  const [xray, setXray] = useState(false);
+  const [picked, setPicked] = useState<string>();
+  const [fit, setFit] = useState(0);
+  const [explode, setExplode] = useState(false);
+  const [dimensions, setDimensions] = useState(true);
+  const [measuring, setMeasuring] = useState(false);
+  const [points, setPoints] = useState<Point[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => setPoints([]), [props.boards, props.doorsOpen, explode]);
+  const selected = props.boards.find(b => b.id === picked);
+  const total = useMemo(() => boardBounds(props.boards).size.map(v => Math.round(v * 1000)), [props.boards]);
+  const chip = (active = false) => `min-h-9 rounded-lg border px-3 text-xs font-medium ${active ? 'border-[#f97316] bg-[#f97316] text-black' : 'border-[#232735] bg-[#161922]/90 text-[#f8fafc] hover:border-[#f97316]'}`;
+  const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void host.current?.requestFullscreen?.(); };
+  return <div ref={host} className="relative h-full w-full bg-[#0e1015]">
+    <Canvas orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true, preserveDrawingBuffer: true }} onPointerMissed={() => setPicked(undefined)}>
+      <Drawing {...props} reset={props.reset * 1000 + fit} view={view} xray={xray} selectedId={picked} explode={explode} dimensions={dimensions} points={points} hidden={hidden}
+        onSelect={(b, point) => { if (measuring) setPoints(p => p.length === 1 ? [p[0], point] : [point]); else setPicked(b.id); }} />
+    </Canvas>
+    <div className="absolute left-2 right-2 top-2 flex flex-wrap gap-1">
+      {VIEWS.map(([id, text, label]) => <button key={id} type="button" aria-label={label} aria-pressed={view === id} className={chip(view === id)} onClick={() => { setView(id); setFit(v => v + 1); }}>{text}</button>)}
+      <button type="button" aria-pressed={xray} className={chip(xray)} onClick={() => setXray(v => !v)}>X-Ray</button>
+      <button type="button" aria-pressed={dimensions} className={chip(dimensions)} onClick={() => setDimensions(v => !v)}>Kote</button>
+      <button type="button" aria-pressed={measuring} className={chip(measuring)} onClick={() => { setMeasuring(v => !v); setPoints([]); setPicked(undefined); }}>Mjeri</button>
+      <button type="button" aria-pressed={explode} className={chip(explode)} onClick={() => setExplode(v => !v)}>Rastavi</button>
+      {selected && <button type="button" className={chip()} onClick={() => { setHidden(h => [...h, selected.id]); setPicked(undefined); }}>Sakrij dio</button>}
+      {hidden.length > 0 && <button type="button" className={chip()} onClick={() => setHidden([])}>Prikaži sve ({hidden.length})</button>}
+      <button type="button" className={chip()} onClick={() => setFit(v => v + 1)}>Uklopi</button>
+      <button type="button" className={chip()} onClick={fullscreen}>Puni ekran</button>
+    </div>
+    <div className="pointer-events-none absolute bottom-2 left-2 max-w-[70%] rounded-lg border border-[#232735] bg-[#161922]/90 px-3 py-2 text-xs text-[#f8fafc]" aria-live="polite">
+      {measuring ? <>{points.length === 1 ? 'Kliknite drugu tačku.' : 'Kliknite dvije tačke. Uglovi i ivice se hvataju sami.'}</> : selected ? <><b className="text-[#f97316]">{selected.label}</b><br />{selected.length} × {selected.width} × {selected.thickness} mm (gotova mjera)</> : <>Ukupno: Š {total[0]} · V {total[1]} · D {total[2]} mm<br />Klik bira dio, dvoklik otvara frontu.</>}
+    </div>
+  </div>;
 }

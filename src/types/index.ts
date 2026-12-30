@@ -51,6 +51,9 @@ export interface ProjectSettings {
   materialSheetSizes?: Record<string, { length: number; width: number }>;
   sheetLength: number; // duzina standardne ploce
   sheetWidth: number; // sirina standardne ploce
+  kerf?: number; // rez pile, mm (standard 4)
+  trim?: number; // obrez svake ivice table, mm (standard 15)
+  deductEdge?: boolean; // false = kant oduzima rezni centar
   defaultMaterial: string; // Default ID materijala
   defaultMaterialName?: string; // Default puni naziv materijala
 }

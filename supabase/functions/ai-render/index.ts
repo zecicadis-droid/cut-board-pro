@@ -44,15 +44,13 @@ Deno.serve(async (req: Request) => {
     { global: { headers: hasAuthHeader ? { Authorization: authHeader } : {} } },
   );
 
-  // Signed-in users are quota-tracked by user id; visitors by a random
-  // browser-local anon id. A stale/invalid token simply falls back to anon.
-  let user: { id: string } | null = null;
-  if (hasAuthHeader) {
-    const { data } = await supabase.auth.getUser();
-    if (data.user) user = { id: data.user.id };
-  }
+  // Only signed-in users: a browser-supplied id cannot enforce a quota.
+  if (!hasAuthHeader) return json({ error: 'Sign in required' }, 401);
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return json({ error: 'Sign in required' }, 401);
+  const user = { id: auth.user.id };
 
-  let body: { projectId?: unknown; style?: unknown; angle?: unknown; screenshot?: unknown; anonId?: unknown };
+  let body: { projectId?: unknown; style?: unknown; angle?: unknown; screenshot?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -63,9 +61,7 @@ Deno.serve(async (req: Request) => {
   const style = typeof body.style === 'string' && (STYLES as readonly string[]).includes(body.style) ? (body.style as (typeof STYLES)[number]) : null;
   const angle = typeof body.angle === 'string' && (ANGLES as readonly string[]).includes(body.angle) ? (body.angle as (typeof ANGLES)[number]) : null;
   const screenshot = typeof body.screenshot === 'string' && body.screenshot.startsWith('data:image/png;base64,') ? body.screenshot : null;
-  const anonId = !user && typeof body.anonId === 'string' && UUID_RE.test(body.anonId) ? body.anonId : null;
   if (!projectId || !style || !angle || !screenshot) return json({ error: 'Invalid input' }, 400);
-  if (!user && !anonId) return json({ error: 'Sign in required' }, 401);
 
   const base64 = screenshot.slice('data:image/png;base64,'.length);
   if (base64.length * 3 / 4 > MAX_IMAGE_BYTES) return json({ error: 'Screenshot too large' }, 413);
@@ -86,7 +82,7 @@ Deno.serve(async (req: Request) => {
       .from('render_history')
       .select('id', { count: 'exact', head: true })
       .gte('created_at', monthStart.toISOString());
-    const { count, error } = await (user ? countQuery.eq('user_id', user.id) : countQuery.eq('anon_id', anonId!));
+    const { count, error } = await countQuery.eq('user_id', user.id);
     if (error) return json({ error: 'Database unavailable' }, 500);
     used = count ?? 0;
     if (used >= MONTHLY_LIMIT) return json({ error: 'quota', used, limit: MONTHLY_LIMIT }, 429);
@@ -99,10 +95,13 @@ Deno.serve(async (req: Request) => {
 
   let imageData: string | null = null;
   try {
-    const response = await fetch('https://api.openai.com/v1/images/generations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: 'gpt-image-1', prompt, size: '1024x1024' }),
+    const form = new FormData();
+    form.append('model', 'gpt-image-1');
+    form.append('prompt', prompt);
+    form.append('size', '1024x1024');
+    form.append('image', new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type: 'image/png' }), 'scene.png');
+    const response = await fetch('https://api.openai.com/v1/images/edits', {
+      method: 'POST', headers: { Authorization: `Bearer ${apiKey}` }, body: form,
     });
     if (!response.ok) {
       if (response.status === 429) return json({ error: 'rate_limited' }, 429);
@@ -115,9 +114,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'unavailable' }, 503);
   }
 
-  const path = user ? `${user.id}/${crypto.randomUUID()}.png` : `anon/${anonId}/${crypto.randomUUID()}.png`;
+  const path = `${user.id}/${crypto.randomUUID()}.png`;
   {
-    const { error } = await admin.storage.from('ai-renders').upload(path, Buffer.from(imageData, 'base64'), {
+    const { error } = await admin.storage.from('ai-renders').upload(path, Uint8Array.from(atob(imageData), c => c.charCodeAt(0)), {
       contentType: 'image/png',
       upsert: false,
     });
@@ -126,7 +125,7 @@ Deno.serve(async (req: Request) => {
 
   {
     const { error } = await admin.from('render_history').insert(
-      user ? { user_id: user.id, project_id: projectId, style, angle, image_path: path } : { anon_id: anonId, project_id: projectId, style, angle, image_path: path },
+      { user_id: user.id, project_id: projectId, style, angle, image_path: path },
     );
     if (error) return json({ error: 'Database unavailable' }, 500);
   }

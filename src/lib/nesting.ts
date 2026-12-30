@@ -4,6 +4,7 @@
 import { Part, Sheet, CutPiece, NestingResult, ProjectSettings } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
 import { getMaterialById } from './materials';
+import { cutSize } from './edge-banding';
 
 interface FreeRectangle {
   x: number;
@@ -188,18 +189,20 @@ function nestOnSheet(
   const placed: CutPiece[] = [];
   const remaining: Part[] = [];
   
-  // Slobodni pravokutnici na ploci
+  // Svaki komad i korisna povrsina uvecaju se za kerf: tako rez postoji samo izmedju komada.
+  const kerf = settings.kerf ?? 4, trim = settings.trim ?? 15;
   let freeRects: FreeRectangle[] = [
-    { x: 0, y: 0, width: settings.sheetLength, height: settings.sheetWidth },
+    { x: trim, y: trim, width: settings.sheetLength - 2 * trim + kerf, height: settings.sheetWidth - 2 * trim + kerf },
   ];
   
   for (const part of parts) {
-    const best = findBestRect(part, freeRects, preferUnrotated);
+    const padded = { ...part, length: part.length + kerf, width: part.width + kerf };
+    const best = findBestRect(padded, freeRects, preferUnrotated);
     
     if (best) {
       const rect = freeRects[best.index];
-      const partWidth = best.rotated ? part.width : part.length;
-      const partHeight = best.rotated ? part.length : part.width;
+      const partWidth = best.rotated ? padded.width : padded.length;
+      const partHeight = best.rotated ? padded.length : padded.width;
       
       placed.push({
         part,
@@ -219,7 +222,7 @@ function nestOnSheet(
     }
   }
   
-  return { placed, remaining, offcuts: freeRects };
+  return { placed, remaining, offcuts: freeRects.map(r => ({ ...r, width: r.width - kerf, height: r.height - kerf })) };
 }
 
 // Izracunaj postotak otpada
@@ -243,6 +246,8 @@ export function canRotatePart(part: Part): boolean {
 }
 export function materialSheetSettings(material: string, settings: ProjectSettings): ProjectSettings {
   const size = settings.materialSheetSizes?.[material];
+  // Radna ploca se narucuje kao traka 4100 x 600, bez bocnog obreza.
+  if (!size && material === 'kitchen-counter') return { ...settings, sheetLength: 4100, sheetWidth: 600, trim: 0 };
   if (size) return { ...settings, sheetLength: size.length, sheetWidth: size.width };
   return getMaterialById(material)?.category === 'mdf_lak' ? { ...settings, sheetLength: 2800, sheetWidth: 1220 } : settings;
 }
@@ -272,7 +277,8 @@ export function calculateNesting(parts: Part[], settings: ProjectSettings, maxSh
   for (const [material, group] of groups) {
     const dimensions = materialSheetSettings(material, settings);
     if (dimensions.sheetLength <= 0 || dimensions.sheetWidth <= 0) throw new Error('Neispravne dimenzije ploče.');
-    const expanded = expandParts(group);
+    // Na tabli se slazu rezne mjere; deductEdge: false ako kant oduzima rezni centar.
+    const expanded = expandParts(settings.deductEdge === false ? group : group.map(p => ({ ...p, ...cutSize(p, settings.edgePolicy) })));
     const orders = [sortByArea(expanded), [...expanded].sort((a,b) => b.length-a.length || b.width-a.width), [...expanded].sort((a,b) => b.width-a.width || b.length-a.length), [...expanded].sort((a,b) => Math.max(b.length,b.width)-Math.max(a.length,a.width) || b.length*b.width-a.length*a.width)];
     const candidates = orders.flatMap(order => [false,true].map(prefer => pack(order, dimensions, Math.max(0, maxSheets - sheets.length),prefer)));
     candidates.sort((a,b) => (a.unplaced?.length ?? 0)-(b.unplaced?.length ?? 0) || a.totalSheets-b.totalSheets || a.totalWaste-b.totalWaste);

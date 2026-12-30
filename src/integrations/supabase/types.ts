@@ -29,6 +29,12 @@ export type Database = {
         }
         Relationships: []
       }
+      render_history: {
+        Row: { id: string; user_id: string | null; anon_id: string | null; project_id: string; style: string; angle: string; image_path: string; created_at: string }
+        Insert: { project_id: string; style: string; angle: string; image_path?: string; user_id?: string | null; anon_id?: string | null }
+        Update: { project_id?: string; style?: string; angle?: string; image_path?: string }
+        Relationships: []
+      }
       workshop_documents: {
         Row: {
           document_key: string

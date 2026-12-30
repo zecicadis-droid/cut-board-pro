@@ -27,6 +27,7 @@ const KitchenScene = lazy(() => import('@/components/KitchenScene'));
 
 export default function KitchenPlannerPage({ demo = false }: { demo?: boolean }) {
   const navigate = useNavigate();
+  useEffect(() => { document.documentElement.classList.add('cad-dark'); return () => document.documentElement.classList.remove('cad-dark'); }, []);
   const [searchParams] = useSearchParams();
   const { settings } = useAppSettings();
   const { createProject, getProject, updateProject } = useProjects();
@@ -129,7 +130,9 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const exportProject = (): Project => {
     const now = new Date().toISOString();
     const draft = kitchenProject(config, parts);
-    return { ...draft, settings: { ...draft.settings, edgePolicy }, additionalCosts: hardware, description: 'Korpus/fronte 18 mm; HDF 3 mm; radna ploca 38 mm.', id: 'kitchen-preview', createdAt: now, updatedAt: now, isFavorite: false };
+    // Spremljene postavke projekta (rez, obrez, kant) vrijede i za izvoz iz planera.
+    const stored = editId ? getProject(editId)?.settings : undefined;
+    return { ...draft, settings: { ...draft.settings, ...stored, edgePolicy }, additionalCosts: hardware, description: 'Korpus/fronte 18 mm; HDF 3 mm; radna ploca 38 mm.', id: 'kitchen-preview', createdAt: now, updatedAt: now, isFavorite: false };
   };
   const save = () => {
     const draft = kitchenProject(config, parts);
@@ -156,9 +159,9 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
         <Button variant="outline" size="sm" onClick={save}><Save className="h-4 w-4 mr-2" />Spremi</Button>
       </div>
     </header>
-    <main className="max-w-6xl mx-auto pb-10">
-      <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] border-b border-border">
-        <aside className="p-4 lg:p-6 space-y-5 bg-card border-b lg:border-b-0 lg:border-r border-border">
+    <main className="pb-10">
+      <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] lg:h-[calc(100vh-76px)] border-b border-border">
+        <aside className="lg:overflow-y-auto p-4 lg:p-6 space-y-5 bg-card border-b lg:border-b-0 lg:border-r border-border">
           <div className="space-y-2"><Label htmlFor="furniture-kind">Vrsta namještaja</Label><Select value={kind} onValueChange={changeKind}><SelectTrigger id="furniture-kind" className="h-12"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(FURNITURE_NAMES).map(([value, name]) => <SelectItem key={value} value={value}>{name}</SelectItem>)}</SelectContent></Select></div>
           <form onSubmit={generate} className="space-y-2">
             <Label htmlFor="kitchen-length">{kitchen ? 'Dužina A (mm)' : 'Širina (mm)'}</Label>
@@ -188,28 +191,26 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
             <p>Korpus i fronte 18 mm; leđa HDF 3 mm. Fronte s razmakom 2 mm. {kitchen ? `Donji korpus ${config.height} × ${config.depth} mm, nogice 150 mm. Gornji korpus 720 × 320 mm, donja visina 1450 mm. Radna ploča 38 mm.` : `${config.length} × ${config.height} × ${config.depth} mm. Vrata na šarkama; jednaki odjeljci.`}</p>
             {kind === 'understairs' && <p>Kosina ide od {config.height} mm lijevo do {config.minHeight} mm desno. Krojna lista navodi lijevu i desnu visinu, ugao i pravougaoni obrub za slaganje na ploči. Kosa fronta iznad ladica zatvara preostali trokut.</p>}
             {kind === 'ceiling' && <p>Broj vanjskih vrata: {config.doorCount ?? 4}. Za svaki odjeljak posebno odaberite police, vješalice ili unutrašnje ladice. Ostavite montažni zazor prema stvarnoj visini prostora.</p>}
-            {['l', 'u'].includes(kind) && <p>Ugaoni elementi {cornerSize(config)} × {cornerSize(config)} mm imaju L police i pristup s dvije strane. Gornji elementi povezani su ugaonim korpusom. Ugaone šarke i spojeve provjeriti prema odabranom okovu.</p>}
+            {['l', 'u'].includes(kind) && <p>Ugao: slijepi korpus {cornerSize(config)} mm na zidu A, blenda 70 mm i čeoni spoj radnih ploča. Šarke 165° i spojeve provjeriti prema odabranom okovu.</p>}
             <p className="text-foreground">Idejni nacrt: uređaji nisu pločasti materijal. Otvori su označeni, a radna ploča navedena kao puni pravougaoni komad. Prije rezanja provjerite šablone uređaja, spojeve, vodilice, bušenja i kant odbitak. Okovi su procijenjeni zasebno; provjerite izbor prije narudžbe. Visoki elementi imaju dvije etaže fronti i soklu do poda; ostavite montažni zazor pri plafonu prema stvarnim mjerama.</p>
           </div></details>
         </aside>
-        <section className="min-w-0 flex flex-col order-first lg:order-none">
+        <section className="min-w-0 min-h-0 flex flex-col order-first lg:order-none">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-secondary/40">
             <span className="text-sm font-semibold">{FURNITURE_NAMES[kind]} <span className="font-normal text-muted-foreground">· {config.length} mm</span></span>
-            <div className="flex gap-1">
-              <Button variant={frontView ? 'outline' : 'secondary'} size="icon" title="Perspektiva" aria-label="Perspektiva" onClick={() => setFrontView(false)}><Box className="w-4 h-4" /></Button>
-              <Button variant={frontView ? 'secondary' : 'outline'} size="icon" title="Pogled sprijeda" aria-label="Pogled sprijeda" onClick={() => setFrontView(true)}><List className="w-4 h-4" /></Button>
+            <div className="flex flex-wrap gap-1">
+              <Button variant="ghost" size="sm" onClick={()=>document.getElementById('furniture-layout')?.scrollIntoView({block:'start'})}><List className="w-4 h-4 mr-2" />Uredi raspored</Button><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori fronte' : 'Otvori fronte'}</Button>
               <Button variant="outline" size="icon" title={fronts ? 'Sakrij fronte' : 'Prikaži fronte'} aria-label={fronts ? 'Sakrij fronte' : 'Prikaži fronte'} onClick={() => setFronts(v => !v)}>{fronts ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</Button>
               <Button variant="outline" size="icon" title="Vrati pogled" aria-label="Vrati pogled" onClick={() => setReset(v => v + 1)}><RotateCcw className="w-4 h-4" /></Button>
               <Button variant="secondary" size="sm" title="AI render za ponudu" aria-label="AI render" onClick={() => setRenderOpen(true)}><Sparkles className="w-4 h-4 mr-1" />AI render</Button>
             </div>
           </div>
-          <div className="flex justify-between items-center gap-2 px-4 py-2 border-b border-border bg-card"><Button variant="ghost" size="sm" onClick={()=>document.getElementById('furniture-layout')?.scrollIntoView({block:'start'})}><List className="w-4 h-4 mr-2" />Uredi raspored</Button><Button variant="outline" size="sm" disabled={!fronts} onClick={() => setDoorsOpen(v => !v)} aria-pressed={doorsOpen}>{doorsOpen ? <DoorClosed className="w-4 h-4 mr-2" /> : <DoorOpen className="w-4 h-4 mr-2" />}{doorsOpen ? 'Zatvori fronte' : 'Otvori fronte'}</Button></div>
-          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[320px] sm:h-[440px] lg:h-[520px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
+          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[420px] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
               {palette && <KitchenScene boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} materials={config} decorTextures={settings.decorTextures} />}
             </Suspense>
           </div>
-          <div className="grid grid-cols-3 divide-x divide-border border-t border-border bg-card py-4 text-center mt-auto">
+          <div className="grid grid-cols-3 divide-x divide-border border-t border-border bg-card py-2 text-center">
             <div><p className="font-semibold text-lg">{boards.length}</p><p className="text-xs text-muted-foreground">Komada</p></div>
             <div><p className="font-semibold text-lg">{area.toFixed(2)} m²</p><p className="text-xs text-muted-foreground">Ukupna površina</p></div>
             <div><p className="font-semibold text-lg">{kitchen ? `${filler} mm` : config.shelves}</p><p className="text-xs text-muted-foreground">{kitchen ? 'Ispuna reda A' : 'Police po odjeljku'}</p></div>

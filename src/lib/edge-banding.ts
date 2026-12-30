@@ -42,3 +42,10 @@ export function summarizeEdges(parts: Part[], policy?: EdgePolicy, prices: Recor
   }
   return [...groups.values()].sort((a, b) => a.decor.localeCompare(b.decor) || a.thickness - b.thickness);
 }
+// Rezna mjera = gotova mjera minus kant (bez dodatka za predglodanje).
+export function cutSize(part: Part, policy?: EdgePolicy) {
+  const edges = resolveEdges(part, policy);
+  const sum = (prefix: string) => edges.filter(e => e.side.startsWith(prefix)).reduce((s, e) => s + e.thickness, 0);
+  const round = (v: number) => Math.round(v * 10) / 10;
+  return { length: round(part.length - sum('Š')), width: round(part.width - sum('D')) };
+}
