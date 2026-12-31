@@ -1,3 +1,5 @@
+import { supabase } from '@/integrations/supabase/client';
+import { canonical } from '@/lib/describe';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ModeSelector } from '@/components/ModeSelector';
@@ -32,6 +34,8 @@ export default function HomePage() {
   const [inquiry, setInquiry] = useState(false);
   const [form, setForm] = useState({ name: '', contact: '', note: '', projectId: '' });
   const [sent, setSent] = useState('');
+  const [description, setDescription] = useState('');
+  const [thinking, setThinking] = useState(false);
   useEffect(() => { document.documentElement.classList.add('cad-dark'); return () => document.documentElement.classList.remove('cad-dark'); }, []);
 
   const recent = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -104,11 +108,16 @@ export default function HomePage() {
         </>}
 
         {mode === 'diy' && <>
-          <h1 className="text-2xl font-bold">Šta želiš napraviti?</h1>
-          <section className="grid gap-3 sm:grid-cols-3">
-            {[['Kuhinja', 'straight'], ['Plakar', 'closet'], ['Kosi ormar', 'understairs']].map(([title, kind]) => <button key={kind} type="button" className={`${card} min-h-32 text-xl font-bold hover:border-[#3b82f6]`} onClick={() => open(kind)}>{title}</button>)}
-          </section>
-          <ol className="grid gap-3 sm:grid-cols-3">{['Unesi mjere prostora', 'Složi module u 3D', 'Pošalji upit'].map((step, i) => <li key={step} className={card}><span className="font-mono text-[#3b82f6]">{i + 1}</span> {step}</li>)}</ol>
+          <form className="space-y-3" onSubmit={async e => {
+            e.preventDefault(); setThinking(true);
+            // AI ako je dostupan; inace obicno prepoznavanje u planeru.
+            const { data, error } = await supabase.functions.invoke('describe-furniture', { body: { text: description } }).catch(() => ({ data: null, error: true }));
+            navigate(`/kitchen?diy=1&opis=${encodeURIComponent(!error && data?.kind ? canonical(data) : description)}`);
+          }}>
+            <label htmlFor="opis" className="block text-2xl font-bold">Opiši namještaj koji želiš napraviti</label>
+            <textarea id="opis" required value={description} onChange={e => setDescription(e.target.value)} placeholder="Npr. L kuhinja 3,2 m i 2,4 m, bijele fronte, gornji do plafona" className="min-h-32 w-full rounded-xl border border-[#232735] bg-[#161922] p-4" />
+            <button type="submit" className="min-h-11 rounded-lg bg-[#3b82f6] px-5 font-semibold text-[#0e1015]">{thinking ? 'Čitam opis…' : 'Prikaži u 3D'}</button>
+          </form>
           <details className={`${card} text-sm text-slate-300`}><summary className="cursor-pointer font-semibold">Saznaj više</summary><p className="mt-2">Radionica prije izrade provjerava mjere i računa kako izrezati ploče uz što manje otpada (nesting), uključujući širinu reza pile (kerf).</p></details>
           <button type="button" aria-expanded={inquiry} className="min-h-11 rounded-lg bg-[#3b82f6] px-5 font-semibold text-[#0e1015]" onClick={() => setInquiry(v => !v)}>Pošalji upit radionici</button>
           {inquiry && <form onSubmit={send} className={`${card} grid gap-3`}>

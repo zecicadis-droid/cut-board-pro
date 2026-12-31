@@ -5,15 +5,15 @@ export const STANDARD_WIDTHS = [300, 400, 450, 500, 600, 800, 900, 1000];
 export const KITCHEN = { panel: 18, back: 3, baseHeight: 720, baseDepth: 560, legs: 150,
   upperHeight: 720, upperDepth: 320, upperBottom: 1450, counter: 38, gap: 2 };
 export type BoardRole = 'body' | 'front' | 'back' | 'counter';
-export type ModuleStyle = 'doors' | 'drawers' | 'sliding' | 'open' | 'sink' | 'oven' | 'hob' | 'fridge' | 'tall';
-export const MODULE_NAMES: Record<ModuleStyle, string> = { doors: 'Vrata', drawers: 'Ladice', sliding: 'Klizna vrata', open: 'Otvorene police', sink: 'Sudoper', oven: 'Ugradbena rerna', hob: 'Ploča za kuhanje', fridge: 'Frižider', tall: 'Visoki element' };
-export interface KitchenModule { id: string; width: number; style?: ModuleStyle; upper?: 'doors' | 'open' | 'none'; drawers?: number; hinge?: 'auto' | 'left' | 'right'; upperHinge?: 'auto' | 'left' | 'right'; interior?: 'shelves' | 'hanging' | 'drawers' }
+export type ModuleStyle = 'doors' | 'drawers' | 'sliding' | 'open' | 'sink' | 'oven' | 'hob' | 'fridge' | 'tall' | 'dishwasher';
+export const MODULE_NAMES: Record<ModuleStyle, string> = { dishwasher: 'Perilica', doors: 'Vrata', drawers: 'Ladice', sliding: 'Klizna vrata', open: 'Otvorene police', sink: 'Sudoper', oven: 'Ugradbena rerna', hob: 'Ploča za kuhanje', fridge: 'Frižider', tall: 'Visoki element' };
+export interface KitchenModule { id: string; width: number; style?: ModuleStyle; upper?: 'doors' | 'open' | 'none' | 'hood' | 'microwave'; drawers?: number; hinge?: 'auto' | 'left' | 'right'; upperHinge?: 'auto' | 'left' | 'right'; interior?: 'shelves' | 'hanging' | 'drawers' }
 export interface FurnitureRun { id: string; length: number; position: [number, number]; rotation: number; modules: KitchenModule[] }
 export interface Appliance { id: string; type: 'sink' | 'oven' | 'hob' | 'fridge'; size: [number, number, number]; position: [number, number, number]; rotation: number }
 export interface FurnitureDrawing { boards: KitchenBoard[]; appliances: Appliance[] }
 export type FurnitureKind = 'straight' | 'l' | 'u' | 'parallel' | 'closet' | 'wardrobe' | 'sideboard' | 'understairs' | 'ceiling';
 export const FURNITURE_NAMES: Record<FurnitureKind, string> = { straight: 'Ravna kuhinja', l: 'L kuhinja', u: 'U kuhinja', parallel: 'Paralelna kuhinja', closet: 'Plakar', wardrobe: 'Ormar', sideboard: 'Komoda', understairs: 'Ormar ispod stepeništa', ceiling: 'Ormar do plafona' };
-export interface KitchenConfig { length: number; uppers: boolean; body: string; bodyName: string; front: string; frontName: string; kind?: FurnitureKind; height?: number; depth?: number; sideLength?: number; aisle?: number; shelves?: number; ceilingHeight?: number; minHeight?: number; sections?: number; doorCount?: number }
+export interface KitchenConfig { length: number; uppers: boolean; body: string; bodyName: string; front: string; frontName: string; kind?: FurnitureKind; height?: number; depth?: number; sideLength?: number; aisle?: number; shelves?: number; ceilingHeight?: number; minHeight?: number; sections?: number; doorCount?: number; upperSplit?: boolean }
 export interface KitchenBoard {
   id: string; label: string; role: BoardRole; length: number; width: number; thickness: number;
   size: [number, number, number]; position: [number, number, number];
@@ -189,12 +189,16 @@ export function drawFurniture(config: KitchenConfig, runs: FurnitureRun[]): Furn
     let offset = 0;
     run.modules.forEach((m, index) => {
       const w = m.width, style = m.style ?? 'doors';
-      const build = (upper: boolean) => {
+      const build = (upper: boolean, part?: { h: number; d: number; y: number; tag: string }) => {
         if (upper && (m.upper === 'none' || style === 'fridge' || style === 'tall')) return;
-        const h = upper ? 720 : ['fridge', 'tall'].includes(style) ? (config.ceilingHeight ?? 2600) - base : height, d = upper ? 320 : depth, y = upper ? 1450 : base;
-        const name = `${upper ? 'G' : 'D'}${index + 1}`;
-        const kind = upper ? m.upper === 'open' ? 'open' : 'doors' : style;
+        const h = part ? part.h : upper ? 720 : ['fridge', 'tall'].includes(style) ? (config.ceilingHeight ?? 2600) - base : height, d = part ? part.d : upper ? 320 : depth, y = part ? part.y : upper ? 1450 : base;
+        const name = `${upper ? 'G' : 'D'}${index + 1}${part?.tag ?? ''}`;
+        const kind = upper ? m.upper === 'open' || m.upper === 'microwave' ? 'open' : 'doors' : style;
         const panel = (label: string, role: BoardRole, size: KitchenBoard['size'], pos: KitchenBoard['position'], extra: Partial<KitchenBoard> = {}) => add(run, m.id, `${name} · ${label}`, role, size, pos, extra);
+        // Ugradbena perilica nema korpus: samo dekorativna fronta.
+        if (!upper && style === 'dishwasher') { panel('fronta perilice', 'front', [w - 4, h - 4, t], [offset + w / 2, y + h / 2, d + t / 2]); return; }
+        if (upper && m.upper === 'microwave') appliance(run, m, 'oven', [Math.min(w - 50, 500), 300, 300], [offset + w / 2, y + 180, d / 2 + 15]);
+        if (upper && m.upper === 'hood') appliance(run, m, 'hob', [w - 40, 40, 280], [offset + w / 2, y - 22, d / 2]);
         for (const x of [offset + t / 2, offset + w - t / 2]) panel('bočna stranica', 'body', [t, h, d], [x, y + h / 2, d / 2]);
         panel('dno', 'body', [w - 2 * t, t, d], [offset + w / 2, y + t / 2, d / 2]);
         if (upper || !kitchen || ['fridge', 'tall'].includes(style)) panel('strop', 'body', [w - 2 * t, t, d], [offset + w / 2, y + h - t / 2, d / 2]);
@@ -235,7 +239,12 @@ export function drawFurniture(config: KitchenConfig, runs: FurnitureRun[]): Furn
         if (!upper && kind === 'fridge') appliance(run, m, 'fridge', [w - 40, 1950, d - 30], [offset + w / 2, y + 1000, d / 2 + 10]);
       };
       build(false);
-      if (kitchen && config.uppers) build(true);
+      if (kitchen && config.uppers) {
+        const top = Math.min(480, (config.ceilingHeight ?? 2600) - 2060);
+        if (config.upperSplit && top >= 300) { build(true, { h: 600, d: 320, y: 1450, tag: 'a' }); build(true, { h: top, d: 580, y: 2050, tag: 'b' }); }
+        else if (m.upper === 'hood') build(true, { h: 480, d: 320, y: 1690, tag: '' });
+        else build(true);
+      }
       if (kitchen && !['fridge', 'tall'].includes(style)) {
         const cuts = style === 'sink' || style === 'hob';
         top(run.id, offset, offset + w, cuts ? `otvor za ${MODULE_NAMES[style]} (D${index + 1}) prema šablonu` : '');

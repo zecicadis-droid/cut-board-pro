@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { type ThreeEvent, Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Edges, Environment, Grid, Html, Lightformer, Line, OrbitControls } from '@react-three/drei';
 import PhotoRender from '@/components/PhotoRender';
 import { type Camera, type Scene, Vector3, type CanvasTexture, type Group, type Object3D } from 'three';
@@ -29,10 +29,12 @@ function Dimension({ from, to, text, color = '#f97316' }: { from: Point; to: Poi
 type View = 'iso' | 'front' | 'top' | 'left';
 const VIEWS: [View, string, string][] = [['iso', '3D', 'Perspektiva'], ['front', 'Sprijeda', 'Pogled sprijeda'], ['top', 'Odozgo', 'Pogled odozgo'], ['left', 'Lijevo', 'Pogled slijeva']];
 interface Props {
+  movable?: string[]; // moduli reda A koji se mogu prevlaciti
+  onReorder?: (moduleId: string, index: number) => void;
   presentation?: boolean; // cista slika za AI render: bez kota, linija i X-Raya
   boards: KitchenBoard[]; length: number; fronts: boolean; frontView: boolean; reset: number; palette: KitchenPalette; onReady: () => void; doorsOpen?: boolean; appliances?: Appliance[]; materials: { body: string; bodyName: string; front: string; frontName: string }; decorTextures?: Record<string, string> }
 
-function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle, xray, selected, onSelect, spread }: { spread: Point; xray: boolean; selected: boolean; onSelect: (point: Point) => void; board: KitchenBoard; palette: KitchenPalette; texture?: CanvasTexture; material: { id: string; name: string }; doorsOpen: boolean; cutout?: Appliance; onToggle: () => void }) {
+function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle, xray, selected, onSelect, spread, onGrab }: { onGrab?: (e: ThreeEvent<PointerEvent>) => void; spread: Point; xray: boolean; selected: boolean; onSelect: (point: Point) => void; board: KitchenBoard; palette: KitchenPalette; texture?: CanvasTexture; material: { id: string; name: string }; doorsOpen: boolean; cutout?: Appliance; onToggle: () => void }) {
   const pivot = useRef<Group>(null);
   const open = doorsOpen;
   const { invalidate } = useThree();
@@ -66,7 +68,7 @@ function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle,
         [board.size[0], board.size[1], (board.size[2]-cutout.size[2])/2, 0, -(board.size[2]+cutout.size[2])/4],
         [(board.size[0]-cutout.size[0])/2,board.size[1],cutout.size[2],(board.size[0]+cutout.size[0])/4,0],
         [(board.size[0]-cutout.size[0])/2,board.size[1],cutout.size[2],-(board.size[0]+cutout.size[0])/4,0]
-      ].map(([w,h,d,x,z],i)=><mesh key={i} position={[x/1000,0,z/1000]} castShadow receiveShadow><PanelSurface board={{...board,size:[w,h,d]}} map={texture} id={material.id} name={material.name}/></mesh>)}</group> : <mesh position-x={-offset} castShadow receiveShadow onClick={e => { e.stopPropagation(); if (e.delta < 6) onSelect(snap(e.eventObject, e.point, board.size)); }} onDoubleClick={e => { e.stopPropagation(); if (board.hinge || board.motion) { onToggle(); invalidate(); } }}>
+      ].map(([w,h,d,x,z],i)=><mesh key={i} position={[x/1000,0,z/1000]} castShadow receiveShadow><PanelSurface board={{...board,size:[w,h,d]}} map={texture} id={material.id} name={material.name}/></mesh>)}</group> : <mesh position-x={-offset} castShadow receiveShadow onPointerDown={onGrab} onClick={e => { e.stopPropagation(); if (e.delta < 6) onSelect(snap(e.eventObject, e.point, board.size)); }} onDoubleClick={e => { e.stopPropagation(); if (board.hinge || board.motion) { onToggle(); invalidate(); } }}>
         {xray ? <><boxGeometry args={board.size.map(v => v / 1000) as [number, number, number]} /><meshStandardMaterial color={selected ? '#f97316' : '#60a5fa'} transparent opacity={selected ? 0.55 : 0.12} depthWrite={false} /></> : <PanelSurface board={board} map={texture} id={material.id} name={material.name} />}
         <Edges threshold={15} color={selected ? '#f97316' : xray ? '#93c5fd' : '#3f4555'} lineWidth={selected ? 3 : 1} />
       </mesh>}
@@ -75,7 +77,7 @@ function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle,
   </group>;
 }
 
-function Drawing({ explode, dimensions, points, hidden, view, xray, selectedId, onSelect, boards, fronts, reset, palette, onReady, doorsOpen = false, appliances = [], materials, decorTextures }: Props & { view: View; xray: boolean; selectedId?: string; onSelect: (b: KitchenBoard, point: Point) => void; explode: boolean; dimensions: boolean; points: Point[]; hidden: string[] }) {
+function Drawing({ moving, movable, onReorder, explode, dimensions, points, hidden, view, xray, selectedId, onSelect, boards, fronts, reset, palette, onReady, doorsOpen = false, appliances = [], materials, decorTextures }: Props & { view: View; xray: boolean; selectedId?: string; onSelect: (b: KitchenBoard, point: Point) => void; explode: boolean; dimensions: boolean; points: Point[]; hidden: string[]; moving: boolean }) {
   const mobile = useIsMobile();
   const resolution = textureResolution(mobile);
   const bodyMap = useDecorMap(materials.body, materials.bodyName, decorTextures?.[materials.body], resolution);
@@ -85,6 +87,9 @@ function Drawing({ explode, dimensions, points, hidden, view, xray, selectedId, 
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   useEffect(() => setToggled({}), [doorsOpen, reset]);
   const { camera, size, invalidate } = useThree();
+  const [drag, setDrag] = useState<{ id: string; from: number; dx: number }>();
+  // Presjek zrake pokazivaca s prednjom ravninom namjestaja daje polozaj po sirini.
+  const xAt = (e: ThreeEvent<PointerEvent>) => { const k = (0.58 - e.ray.origin.z) / (e.ray.direction.z || 1e-6); return e.ray.origin.x + e.ray.direction.x * k; };
   const bounds = useMemo(() => boardBounds(boards), [boards]);
   const [cx, cy, cz] = bounds.center;
   const signaled = useRef(false);
@@ -116,7 +121,7 @@ function Drawing({ explode, dimensions, points, hidden, view, xray, selectedId, 
         const key = board.motionGroup ?? board.id;
         const material = board.role === 'body' ? {id:materials.body,name:materials.bodyName} : board.role === 'front' ? {id:materials.front,name:materials.frontName} : {id:`kitchen-${board.role}`,name:board.role==='counter'?'Beton tamni':'HDF leđa'};
         const map = board.role === 'body' ? bodyMap : board.role === 'front' ? frontMap : board.role === 'back' ? backMap : counterMap;
-        return <Panel key={`${reset}-${board.id}`} board={board} palette={palette} material={material} texture={map} xray={xray} selected={board.id === selectedId} onSelect={point => onSelect(board, point)} spread={(explode ? board.position.map((v, i) => (v / 1000 - bounds.center[i]) * 0.4) : [0, 0, 0]) as Point} doorsOpen={toggled[key] ? !doorsOpen : doorsOpen} onToggle={()=>setToggled(prev=>({...prev,[key]:!prev[key]}))} cutout={board.role==='counter' ? appliances.find(a=>a.id===board.moduleId && (a.type==='sink'||a.type==='hob')) : undefined} />;
+        return <Panel key={`${reset}-${board.id}`} board={board} palette={palette} material={material} texture={map} xray={xray} selected={board.id === selectedId} onSelect={point => onSelect(board, point)} onGrab={moving && movable?.includes(board.moduleId) ? e => { e.stopPropagation(); (e.target as Element).setPointerCapture(e.pointerId); setDrag({ id: board.moduleId, from: xAt(e), dx: 0 }); } : undefined} spread={(drag?.id === board.moduleId ? [drag.dx, 0, 0.05] : explode ? board.position.map((v, i) => (v / 1000 - bounds.center[i]) * 0.4) : [0, 0, 0]) as Point} doorsOpen={toggled[key] ? !doorsOpen : doorsOpen} onToggle={()=>setToggled(prev=>({...prev,[key]:!prev[key]}))} cutout={board.role==='counter' ? appliances.find(a=>a.id===board.moduleId && (a.type==='sink'||a.type==='hob')) : undefined} />;
       })}
       {!explode && appliances.map(a=><FurnitureAppliances key={a.id} appliance={a} palette={palette}/>)}
     </group>
@@ -136,7 +141,14 @@ function Drawing({ explode, dimensions, points, hidden, view, xray, selectedId, 
     })()}
     {points.map((p, i) => <mesh key={i} position={p} renderOrder={10}><sphereGeometry args={[0.018, 12, 12]} /><meshBasicMaterial color="#10b981" depthTest={false} /></mesh>)}
     {points.length === 2 && <Dimension from={points[0]} to={points[1]} color="#10b981" />}
-    <OrbitControls key={`${view}-${reset}`} makeDefault target={bounds.center} enableDamping={false} enablePan minZoom={10} maxZoom={450} maxPolarAngle={Math.PI / 2} />
+    {drag && <mesh visible={false} onPointerMove={e => setDrag(d => d && { ...d, dx: xAt(e) - d.from })}
+      onPointerUp={e => {
+        const centre = (id: string) => { const own = boards.filter(b => b.moduleId === id && b.position[1] < 900); return own.reduce((s, b) => s + b.position[0], 0) / (own.length || 1) / 1000; };
+        const target = centre(drag.id) + xAt(e) - drag.from;
+        if (Math.abs(xAt(e) - drag.from) > 0.05) onReorder?.(drag.id, (movable ?? []).filter(id => id !== drag.id && centre(id) < target).length);
+        setDrag(undefined);
+      }} position={[cx, cy, 1.5]}><planeGeometry args={[40, 20]} /><meshBasicMaterial /></mesh>}
+    <OrbitControls enabled={!moving} key={`${view}-${reset}`} makeDefault target={bounds.center} enableDamping={false} enablePan minZoom={10} maxZoom={450} maxPolarAngle={Math.PI / 2} />
   </>;
 }
 
@@ -147,6 +159,7 @@ export default function KitchenScene(props: Props) {
   const [xray, setXray] = useState(false);
   const [picked, setPicked] = useState<string>();
   const [fit, setFit] = useState(0);
+  const [moving, setMoving] = useState(false);
   const three = useRef<() => { scene: Scene; camera: Camera }>();
   const [photo, setPhoto] = useState<{ scene: Scene; camera: Camera; samples: number }>();
   const startPhoto = (samples: number) => { const state = three.current?.(); if (state) { setXray(false); setExplode(false); setPhoto({ scene: state.scene, camera: state.camera, samples }); } };
@@ -162,7 +175,7 @@ export default function KitchenScene(props: Props) {
   const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void host.current?.requestFullscreen?.(); };
   return <div ref={host} className="relative h-full w-full bg-[#e9e7e2]">
     <Canvas onCreated={state => { three.current = state.get; }} orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true, preserveDrawingBuffer: true }} onPointerMissed={() => setPicked(undefined)}>
-      <Drawing {...props} reset={props.reset * 1000 + fit} view={view} xray={xray && !props.presentation} selectedId={props.presentation ? undefined : picked} explode={explode && !props.presentation} dimensions={dimensions && !props.presentation} points={props.presentation ? [] : points} hidden={hidden}
+      <Drawing {...props} reset={props.reset * 1000 + fit} view={view} xray={xray && !props.presentation} selectedId={props.presentation ? undefined : picked} explode={explode && !props.presentation} dimensions={dimensions && !props.presentation} moving={moving} points={props.presentation ? [] : points} hidden={hidden}
         onSelect={(b, point) => { if (measuring) setPoints(p => p.length === 1 ? [p[0], point] : [point]); else setPicked(b.id); }} />
     </Canvas>
     <div className="absolute left-2 right-2 top-2 flex flex-wrap gap-1">
@@ -170,6 +183,7 @@ export default function KitchenScene(props: Props) {
       <button type="button" aria-pressed={xray} className={chip(xray)} onClick={() => setXray(v => !v)}>X-Ray</button>
       <button type="button" aria-pressed={dimensions} className={chip(dimensions)} onClick={() => setDimensions(v => !v)}>Kote</button>
       <button type="button" aria-pressed={measuring} className={chip(measuring)} onClick={() => { setMeasuring(v => !v); setPoints([]); setPicked(undefined); }}>Mjeri</button>
+      {props.movable && <button type="button" aria-pressed={moving} className={chip(moving)} onClick={() => { setMoving(v => !v); setMeasuring(false); setView('front'); setExplode(false); }}>Pomjeri</button>}
       <button type="button" aria-pressed={explode} className={chip(explode)} onClick={() => setExplode(v => !v)}>Rastavi</button>
       {selected && <button type="button" className={chip()} onClick={() => { setHidden(h => [...h, selected.id]); setPicked(undefined); }}>Sakrij dio</button>}
       {hidden.length > 0 && <button type="button" className={chip()} onClick={() => setHidden([])}>Prikaži sve ({hidden.length})</button>}

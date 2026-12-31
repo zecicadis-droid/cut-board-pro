@@ -1,3 +1,4 @@
+import { withAppliances, CUTLIST_PAID, ergonomicRun, ergonomicWarnings, parseDescription } from '@/lib/describe';
 import CatalogPanel from '@/components/CatalogPanel';
 import PlannerTables from '@/components/PlannerTables';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { MaterialSelect } from '@/components/MaterialSelect';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useProjects } from '@/hooks/useProjects';
-import { boardsToParts, drawFurniture, createLayout, validateLayout, cornerSize, isKitchen, kitchenProject, FURNITURE_NAMES, type FurnitureRun, type FurnitureKind, type KitchenConfig } from '@/lib/kitchen';
+import { MODULE_NAMES, boardsToParts, drawFurniture, createLayout, validateLayout, cornerSize, isKitchen, kitchenProject, FURNITURE_NAMES, type FurnitureRun, type FurnitureKind, type KitchenConfig } from '@/lib/kitchen';
 import FurnitureLayoutEditor from '@/components/FurnitureLayoutEditor';
 import { exportToCSV, generatePartsPDF } from '@/lib/pdf-generator';
 import type { KitchenPalette } from '@/components/KitchenScene';
@@ -37,14 +38,18 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const [edgePolicy, setEdgePolicy] = useState(() => (editId ? getProject(editId)?.settings.edgePolicy : undefined) ?? settings.edgePolicy ?? DEFAULT_EDGE_POLICY);
   const [config, setConfig] = useState<KitchenConfig>(() => {
     if (savedPlan) return savedPlan.config;
-    const requested = searchParams.get('kind') ?? 'straight';
+    const described = searchParams.get('opis') ? parseDescription(searchParams.get('opis')!) : undefined;
+    const requested = described?.kind ?? searchParams.get('kind') ?? 'straight';
     const kind = (Object.keys(FURNITURE_NAMES).includes(requested) ? requested : 'straight') as FurnitureKind;
     const special = kind === 'understairs' || kind === 'ceiling';
-    return { kind, ceilingHeight: 2600, length: special ? 2400 : kind === 'sideboard' ? 1200 : ['closet','wardrobe'].includes(kind) ? 1800 : 3000,
+    const base = { kind, ceilingHeight: 2600, length: special ? 2400 : kind === 'sideboard' ? 1200 : ['closet','wardrobe'].includes(kind) ? 1800 : 3000,
       height: special ? 2400 : kind === 'sideboard' ? 800 : ['closet','wardrobe'].includes(kind) ? 2100 : 720,
       depth: special || ['closet','wardrobe'].includes(kind) ? 600 : kind === 'sideboard' ? 450 : 560,
       minHeight: 900, sections: 4, doorCount: 4, sideLength: 2400, aisle: 1200, shelves: 3, uppers: true,
       body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' };
+    if (!described) return base;
+    return { ...base, length: described.length ?? base.length, sideLength: described.side ?? base.sideLength, upperSplit: described.split,
+      ...(described.oak ? { front: 'h1145', frontName: 'H1145 – Hrast Sonoma' } : {}), ...(described.white ? { front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' } : {}) };
   });
   const [lengthInput, setLengthInput] = useState(String(config.length));
   const [heightInput, setHeightInput] = useState(String(config.height ?? 720));
@@ -59,6 +64,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const [runs, setRuns] = useState<FurnitureRun[]>(() => {
     if (savedPlan) return savedPlan.runs;
     const initial = createLayout(config);
+    if (searchParams.get('opis') && isKitchen(config.kind) && initial[0]) initial[0] = withAppliances(ergonomicRun(initial[0]), parseDescription(searchParams.get('opis')!));
     if (demo && initial[0]) initial[0].modules = initial[0].modules.map((m,i)=>({...m, style: (['drawers','sink','oven','hob','fridge'] as const)[i] ?? 'doors', upper: i===3 ? 'none' : 'doors' }));
     return initial;
   });
@@ -180,13 +186,27 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
               <Button variant="secondary" size="sm" title="AI render za ponudu" aria-label="AI render" onClick={() => setRenderOpen(true)}><Sparkles className="w-4 h-4 mr-1" />AI render</Button>
             </div>
           </div>
+          {searchParams.get('diy') && <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs">
+            <span className="font-semibold">Pomjeri elemente (red A):</span>
+            {firstRun?.modules.map((m, i) => <span key={m.id} className="inline-flex items-center rounded-md border border-border">
+              {[-1, 1].map(step => <button key={step} type="button" aria-label={`Pomjeri element ${i + 1} ${step < 0 ? 'lijevo' : 'desno'}`} className={`min-h-9 px-2 disabled:opacity-30 ${step > 0 ? 'order-3' : ''}`} disabled={!firstRun.modules[i + step]}
+                onClick={() => { const modules = [...firstRun.modules]; [modules[i], modules[i + step]] = [modules[i + step], modules[i]]; setRuns(runs.map((r, n) => (n ? r : { ...r, modules }))); }}>{step < 0 ? '◀' : '▶'}</button>)}
+              <span className="order-2">{MODULE_NAMES[m.style ?? 'doors']} {m.width}</span></span>)}
+            {!CUTLIST_PAID && <Button size="sm" onClick={() => generatePartsPDF(exportProject())}>Preuzmi krojnu listu</Button>}
+          </div>}
+          {kitchen && config.uppers && <label className="flex items-center gap-2 px-4 py-1 text-xs"><input type="checkbox" checked={!!config.upperSplit} onChange={e => setConfig(prev => ({ ...prev, upperSplit: e.target.checked }))} />Gornji elementi iz dva dijela (plići 320 mm dolje, dublji 580 mm gore)</label>}
           <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[420px] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
-              {palette && <KitchenScene presentation={renderOpen} boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} materials={config} decorTextures={settings.decorTextures} />}
+              {palette && <KitchenScene presentation={renderOpen} movable={firstRun?.modules.map(m => m.id)} onReorder={(id, to) => setRuns(prev => prev.map((r, n) => {
+            if (n) return r;
+            const modules = r.modules.filter(m => m.id !== id), moved = r.modules.find(m => m.id === id);
+            if (moved) modules.splice(to, 0, moved);
+            return { ...r, modules };
+          }))} boards={boards} length={config.length} fronts={fronts} frontView={frontView} reset={reset} palette={palette} onReady={onReady} doorsOpen={doorsOpen} appliances={appliances} materials={config} decorTextures={settings.decorTextures} />}
             </Suspense>
           </div>
           <PlannerTables parts={parts} hardware={hardware} settings={exportProject().settings}
-            warnings={[...(kitchen && filler > 0 ? [`Red A: nepopunjeno ${filler} mm (ispuna).`] : []), ...(validateLayout(config, runs) ? [validateLayout(config, runs)!] : [])]}
+            warnings={[...(kitchen ? ergonomicWarnings(firstRun) : []), ...(kitchen && filler > 0 ? [`Red A: nepopunjeno ${filler} mm (ispuna).`] : []), ...(validateLayout(config, runs) ? [validateLayout(config, runs)!] : [])]}
             actions={<><Button variant="outline" size="sm" onClick={() => generatePartsPDF(exportProject())}>PDF</Button><Button variant="outline" size="sm" onClick={() => exportToCSV(exportProject())}>CSV</Button></>} />
         </section>
         <aside className="lg:order-3 lg:overflow-y-auto p-4 space-y-5 bg-card border-b lg:border-b-0 lg:border-l border-border">
