@@ -47,7 +47,9 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
       depth: special || ['closet','wardrobe'].includes(kind) ? 600 : kind === 'sideboard' ? 450 : 560,
       minHeight: 900, sections: 4, doorCount: 4, sideLength: 2400, aisle: 1200, shelves: 3, uppers: true,
       body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' };
-    if (!described) return base;
+    // Pocetne mjere iz izbora na pocetnoj (TV i kupatilski elementi).
+    const preset = (key: string) => Number(searchParams.get(key)) || undefined;
+    if (!described) return { ...base, length: preset('l') ?? base.length, height: preset('h') ?? base.height, depth: preset('d') ?? base.depth };
     return { ...base, length: described.length ?? base.length, sideLength: described.side ?? base.sideLength, upperSplit: described.split,
       ...(described.oak ? { front: 'h1145', frontName: 'H1145 – Hrast Sonoma' } : {}), ...(described.white ? { front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' } : {}) };
   });
@@ -186,14 +188,6 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
               <Button variant="secondary" size="sm" title="AI render za ponudu" aria-label="AI render" onClick={() => setRenderOpen(true)}><Sparkles className="w-4 h-4 mr-1" />AI render</Button>
             </div>
           </div>
-          {searchParams.get('diy') && <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs">
-            <span className="font-semibold">Pomjeri elemente (red A):</span>
-            {firstRun?.modules.map((m, i) => <span key={m.id} className="inline-flex items-center rounded-md border border-border">
-              {[-1, 1].map(step => <button key={step} type="button" aria-label={`Pomjeri element ${i + 1} ${step < 0 ? 'lijevo' : 'desno'}`} className={`min-h-9 px-2 disabled:opacity-30 ${step > 0 ? 'order-3' : ''}`} disabled={!firstRun.modules[i + step]}
-                onClick={() => { const modules = [...firstRun.modules]; [modules[i], modules[i + step]] = [modules[i + step], modules[i]]; setRuns(runs.map((r, n) => (n ? r : { ...r, modules }))); }}>{step < 0 ? '◀' : '▶'}</button>)}
-              <span className="order-2">{MODULE_NAMES[m.style ?? 'doors']} {m.width}</span></span>)}
-            {!CUTLIST_PAID && <Button size="sm" onClick={() => generatePartsPDF(exportProject())}>Preuzmi krojnu listu</Button>}
-          </div>}
           {kitchen && config.uppers && <label className="flex items-center gap-2 px-4 py-1 text-xs"><input type="checkbox" checked={!!config.upperSplit} onChange={e => setConfig(prev => ({ ...prev, upperSplit: e.target.checked }))} />Gornji elementi iz dva dijela (plići 320 mm dolje, dublji 580 mm gore)</label>}
           <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[420px] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>

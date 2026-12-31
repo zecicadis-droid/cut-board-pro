@@ -13,6 +13,8 @@ import { Check, Search, Plus, Trash2, Upload, RotateCcw } from 'lucide-react';
 import {
   IVERICA_MATERIALS,
   MDF_LAK_MATERIALS,
+  YILDIZ_MATERIALS,
+  BUILTIN_DECORS,
   MaterialOption,
 } from '@/lib/materials';
 import { useAppSettings } from '@/hooks/useAppSettings';
@@ -139,7 +141,7 @@ export function MaterialSelect({
         <DialogHeader>
           <DialogTitle className="text-xl">Odaberi Materijal</DialogTitle>
         </DialogHeader>
-        <p className="text-xs text-muted-foreground">Ilustrativni dekori · nisu uzorci proizvođača.</p>
+        <p className="text-xs text-muted-foreground">Boje na ekranu su informativne. Dekor potvrdite na fizičkom uzorku.</p>
         {uploadTarget && <div className="space-y-2 border-y border-border py-3">
           <div className="flex items-center gap-2"><DecorSwatch material={uploadTarget} image={settings.decorTextures?.[uploadTarget.id]} /><span className="text-sm font-medium min-w-0 break-words">{uploadTarget.name}</span></div>
           <label className="text-xs text-muted-foreground" htmlFor="decor-upload">Vaša tekstura · PNG, JPG, WebP · do 10 MB · god uspravno</label>
@@ -161,8 +163,9 @@ export function MaterialSelect({
         </div>
 
         <Tabs defaultValue="iverica" className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="iverica">Iverica</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="iverica">Egger</TabsTrigger>
+            <TabsTrigger value="yildiz">Yildiz</TabsTrigger>
             <TabsTrigger value="mdf_lak">MDF Fronte</TabsTrigger>
             <TabsTrigger value="custom">Vlastiti</TabsTrigger>
           </TabsList>
@@ -170,7 +173,7 @@ export function MaterialSelect({
           <TabsContent value="iverica" className="flex-1 min-h-0">
             <ScrollArea className={uploadTarget ? 'h-[180px] pr-2' : 'h-[min(400px,40vh)] pr-2'}>
               <div className="space-y-2">
-                {filterMaterials(IVERICA_MATERIALS).map((material) => (
+                {[...filterMaterials(IVERICA_MATERIALS)].sort((a, b) => Number(!!BUILTIN_DECORS[b.id]) - Number(!!BUILTIN_DECORS[a.id])).map((material) => (
                   <MaterialItem key={material.id} material={material} />
                 ))}
                 {filterMaterials(IVERICA_MATERIALS).length === 0 && (
@@ -179,6 +182,12 @@ export function MaterialSelect({
                   </p>
                 )}
               </div>
+            </ScrollArea>
+          </TabsContent>
+
+          <TabsContent value="yildiz" className="flex-1 min-h-0">
+            <ScrollArea className={uploadTarget ? 'h-[180px] pr-2' : 'h-[min(400px,40vh)] pr-2'}>
+              <div className="space-y-2">{filterMaterials(YILDIZ_MATERIALS).map((material) => <MaterialItem key={material.id} material={material} />)}</div>
             </ScrollArea>
           </TabsContent>
 

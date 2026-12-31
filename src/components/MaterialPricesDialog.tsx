@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useAppSettings } from '@/hooks/useAppSettings';
-import { IVERICA_MATERIALS, MDF_LAK_MATERIALS } from '@/lib/materials';
+import { IVERICA_MATERIALS, MDF_LAK_MATERIALS, YILDIZ_MATERIALS } from '@/lib/materials';
 import { Plus, Trash2 } from 'lucide-react';
 
 interface MaterialPricesDialogProps {
@@ -82,7 +82,7 @@ export function MaterialPricesDialog({ open, onOpenChange }: MaterialPricesDialo
                   <span className="w-24 text-center">Cijena/ploča</span>
                   <span className="w-24 text-center">Cijena/m²</span>
                 </div>
-                {IVERICA_MATERIALS.map((mat) => (
+                {[...IVERICA_MATERIALS, ...YILDIZ_MATERIALS].map((mat) => (
                   <MaterialRow key={mat.id} id={mat.id} name={mat.name} />
                 ))}
               </div>

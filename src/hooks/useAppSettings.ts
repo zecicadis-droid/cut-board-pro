@@ -1,3 +1,4 @@
+import { BUILTIN_DECORS } from '@/lib/materials';
 import { useLocalStorage } from './useLocalStorage';
 import { MaterialOption } from '@/lib/materials';
 import type { EdgePolicy } from '@/types';
@@ -134,7 +135,7 @@ export function useAppSettings() {
   };
 
   return {
-    settings,
+    settings: { ...settings, decorTextures: { ...BUILTIN_DECORS, ...settings.decorTextures } },
     updateSettings,
     setMaterialPrice,
     getMaterialPrice,

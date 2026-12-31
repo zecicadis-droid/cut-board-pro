@@ -29,7 +29,7 @@ export const IVERICA_MATERIALS: MaterialOption[] = [
   { id: 'u968', name: 'U968 – Karbonsko siva', category: 'iverica', thickness: [18, 25] },
   
   // Bež i krem
-  { id: 'u222', name: 'U222 – Krem', category: 'iverica', thickness: [16, 18, 25] },
+  { id: 'u222', name: 'U222 – Krem bež', category: 'iverica', thickness: [16, 18, 25] },
   { id: 'u156', name: 'U156 – Pješčano bež', category: 'iverica', thickness: [18, 25] },
   { id: 'u113', name: 'U113 – Pamučno bež', category: 'iverica', thickness: [18, 25] },
   { id: 'u200', name: 'U200 – Bež', category: 'iverica', thickness: [18, 25] },
@@ -40,6 +40,11 @@ export const IVERICA_MATERIALS: MaterialOption[] = [
   { id: 'u599', name: 'U599 – Indigo plava', category: 'iverica', thickness: [18, 25] },
   { id: 'u311', name: 'U311 – Bordo crvena', category: 'iverica', thickness: [18, 25] },
   
+  // Drvni dekori sa slikom
+  { id: 'h1318', name: 'H1318 – Divlji hrast natur', category: 'iverica', thickness: [18] },
+  { id: 'h1401', name: 'H1401 – Cascina pinija', category: 'iverica', thickness: [18] },
+  { id: 'h3131', name: 'H3131 – Davos hrast natur', category: 'iverica', thickness: [18] },
+
   // Hrast dezeni
   { id: 'h1145', name: 'H1145 – Hrast Sonoma', category: 'iverica', thickness: [16, 18, 25], description: 'Najpopularniji' },
   { id: 'h1362', name: 'H1362 – Zlatni hrast', category: 'iverica', thickness: [16, 18, 25] },
@@ -149,3 +154,12 @@ export function getMaterialName(id: string): string {
   const material = getMaterialById(id);
   return material?.name || id;
 }
+
+export const YILDIZ_MATERIALS: MaterialOption[] = ([
+  ['vt408', 'VT 408 – Hrast Sonoma'], ['vt538', 'VT 538 – Sahara'], ['vt539', 'VT 539 – Hrast'], ['vt565', 'VT 565 – Tamni hrast'],
+  ['vt568', 'VT 568'], ['vt681', 'VT 681 – Detroit hrast'], ['yt49a', 'YT 49A – Autentični hrast'], ['yt60a', 'YT 60A – Hrast Hamilton'],
+] as const).map(([id, name]) => ({ id, name, category: 'iverica', thickness: [18], description: 'Yildiz' }));
+
+// Slike dekora (public/decors). Vlastita slika korisnika ima prednost.
+export const BUILTIN_DECORS: Record<string, string> = Object.fromEntries(
+  ['h1318', 'h1401', 'h3131', 'u222', 'u702', 'w1000', ...YILDIZ_MATERIALS.map(m => m.id)].map(id => [id, `/decors/${id}.jpg`]));

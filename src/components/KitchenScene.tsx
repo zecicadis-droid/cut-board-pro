@@ -160,6 +160,7 @@ export default function KitchenScene(props: Props) {
   const [picked, setPicked] = useState<string>();
   const [fit, setFit] = useState(0);
   const [moving, setMoving] = useState(false);
+  const [more, setMore] = useState(false);
   const three = useRef<() => { scene: Scene; camera: Camera }>();
   const [photo, setPhoto] = useState<{ scene: Scene; camera: Camera; samples: number }>();
   const startPhoto = (samples: number) => { const state = three.current?.(); if (state) { setXray(false); setExplode(false); setPhoto({ scene: state.scene, camera: state.camera, samples }); } };
@@ -180,17 +181,20 @@ export default function KitchenScene(props: Props) {
     </Canvas>
     <div className="absolute left-2 right-2 top-2 flex flex-wrap gap-1">
       {VIEWS.map(([id, text, label]) => <button key={id} type="button" aria-label={label} aria-pressed={view === id} className={chip(view === id)} onClick={() => { setView(id); setFit(v => v + 1); }}>{text}</button>)}
+      {props.movable && <button type="button" aria-pressed={moving} className={chip(moving)} onClick={() => { setMoving(v => !v); setMeasuring(false); setView('front'); setExplode(false); }}>Pomjeri</button>}
+      <button type="button" className={chip()} onClick={() => setFit(v => v + 1)}>Uklopi</button>
+      <button type="button" aria-expanded={more} className={chip(more)} onClick={() => setMore(v => !v)}>Više alata</button>
+      {more && <>
       <button type="button" aria-pressed={xray} className={chip(xray)} onClick={() => setXray(v => !v)}>X-Ray</button>
       <button type="button" aria-pressed={dimensions} className={chip(dimensions)} onClick={() => setDimensions(v => !v)}>Kote</button>
       <button type="button" aria-pressed={measuring} className={chip(measuring)} onClick={() => { setMeasuring(v => !v); setPoints([]); setPicked(undefined); }}>Mjeri</button>
-      {props.movable && <button type="button" aria-pressed={moving} className={chip(moving)} onClick={() => { setMoving(v => !v); setMeasuring(false); setView('front'); setExplode(false); }}>Pomjeri</button>}
       <button type="button" aria-pressed={explode} className={chip(explode)} onClick={() => setExplode(v => !v)}>Rastavi</button>
-      {selected && <button type="button" className={chip()} onClick={() => { setHidden(h => [...h, selected.id]); setPicked(undefined); }}>Sakrij dio</button>}
-      {hidden.length > 0 && <button type="button" className={chip()} onClick={() => setHidden([])}>Prikaži sve ({hidden.length})</button>}
-      <button type="button" className={chip()} onClick={() => setFit(v => v + 1)}>Uklopi</button>
       <button type="button" className={chip()} onClick={fullscreen}>Puni ekran</button>
       <button type="button" className={chip()} disabled={xray || explode} title="Brzi pregled" onClick={() => startPhoto(48)}>Foto: brzo</button>
       <button type="button" className={chip()} disabled={xray || explode} title="Fina slika, traje duže" onClick={() => startPhoto(200)}>Foto: fino</button>
+      {selected && <button type="button" className={chip()} onClick={() => { setHidden(h => [...h, selected.id]); setPicked(undefined); }}>Sakrij dio</button>}
+      {hidden.length > 0 && <button type="button" className={chip()} onClick={() => setHidden([])}>Prikaži sve ({hidden.length})</button>}
+      </>}
     </div>
     <div className="pointer-events-none absolute bottom-2 left-2 max-w-[70%] rounded-lg border border-[#232735] bg-[#161922]/90 px-3 py-2 text-xs text-[#f8fafc]" aria-live="polite">
       {measuring ? <>{points.length === 1 ? 'Kliknite drugu tačku.' : 'Kliknite dvije tačke. Uglovi i ivice se hvataju sami.'}</> : selected ? <><b className="text-[#f97316]">{selected.label}</b><br />{selected.length} × {selected.width} × {selected.thickness} mm (gotova mjera)</> : <>Ukupno: Š {total[0]} · V {total[1]} · D {total[2]} mm<br />Klik bira dio, dvoklik otvara frontu.</>}

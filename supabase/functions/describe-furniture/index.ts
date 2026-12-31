@@ -7,11 +7,13 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) return json({ error: 'missing_key' }, 503);
-  const { text } = await req.json().catch(() => ({ text: '' }));
-  if (typeof text !== 'string' || !text.trim() || text.length > 600) return json({ error: 'bad_text' }, 400);
+  const { text, image } = await req.json().catch(() => ({}));
+  const photo = typeof image === 'string' && image.startsWith('data:image/jpeg;base64,') && image.length < 2_000_000;
+  if (!photo && (typeof text !== 'string' || !text.trim() || text.length > 600)) return json({ error: 'bad_input' }, 400);
+  const content = photo ? [{ type: 'text', text: 'Ovo je rukom crtan namjestaj. Procitaj vrstu i upisane mjere.' }, { type: 'image_url', image_url: { url: image } }] : text;
   const response = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'gemini-3.5-flash-lite', response_format: { type: 'json_object' }, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: text }] }),
+    body: JSON.stringify({ model: 'gemini-3.5-flash-lite', response_format: { type: 'json_object' }, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content }] }),
   });
   if (!response.ok) { console.error('gemini', response.status); return json({ error: 'provider' }, 502); }
   try { return json(JSON.parse((await response.json()).choices[0].message.content)); } catch { return json({ error: 'bad_answer' }, 502); }
