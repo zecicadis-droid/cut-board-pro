@@ -1,3 +1,5 @@
+import { islandLength } from '@/lib/kitchen';
+import { fitRun } from '@/lib/kitchen';
 import { withAppliances, CUTLIST_PAID, ergonomicRun, ergonomicWarnings, parseDescription } from '@/lib/describe';
 import CatalogPanel from '@/components/CatalogPanel';
 import PlannerTables from '@/components/PlannerTables';
@@ -67,7 +69,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
     if (savedPlan) return savedPlan.runs;
     const initial = createLayout(config);
     if (searchParams.get('opis') && isKitchen(config.kind) && initial[0]) initial[0] = withAppliances(ergonomicRun(initial[0]), parseDescription(searchParams.get('opis')!));
-    if (demo && initial[0]) initial[0].modules = initial[0].modules.map((m,i)=>({...m, style: (['drawers','sink','oven','hob','fridge'] as const)[i] ?? 'doors', upper: i===3 ? 'none' : 'doors' }));
+    if (demo && !searchParams.get('opis') && initial[0]) initial[0].modules = initial[0].modules.map((m,i)=>({...m, style: (['drawers','sink','oven','hob','fridge'] as const)[i] ?? 'doors', upper: i===3 ? 'hood' : 'doors' }));
     return initial;
   });
   const [materialTarget, setMaterialTarget] = useState<'body' | 'front' | null>(null);
@@ -136,6 +138,12 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
     setLengthInput(String(length)); setHeightInput(String(height)); setDepthInput(String(depth)); setMinHeightInput('900'); setSectionsInput('4'); setDoorCountInput('4');
     setRuns(createLayout(next)); setDoorsOpen(false); setFronts(true); setError(''); setReset(v => v + 1);
   };
+  // Nijedan put uredjivanja ne smije ostaviti prazninu u kuhinji.
+  useEffect(() => {
+    if (!isKitchen(config.kind)) return;
+    const next = runs.map(r => fitRun(r));
+    if (next.some((r, i) => r !== runs[i])) setRuns(next);
+  }, [runs, config.kind]);
   const exportProject = (): Project => {
     const now = new Date().toISOString();
     const draft = kitchenProject(config, parts);
@@ -188,8 +196,13 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
               <Button variant="secondary" size="sm" title="AI render za ponudu" aria-label="AI render" onClick={() => setRenderOpen(true)}><Sparkles className="w-4 h-4 mr-1" />AI render</Button>
             </div>
           </div>
-          {kitchen && config.uppers && <label className="flex items-center gap-2 px-4 py-1 text-xs"><input type="checkbox" checked={!!config.upperSplit} onChange={e => setConfig(prev => ({ ...prev, upperSplit: e.target.checked }))} />Gornji elementi iz dva dijela (plići 320 mm dolje, dublji 580 mm gore)</label>}
-          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[420px] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
+          {kitchen && <label className="flex items-center gap-2 px-4 py-1 text-xs">Ručke
+            <select value={config.handle ?? 'bar'} onChange={e => setConfig(prev => ({ ...prev, handle: e.target.value as 'bar' | 'gola' | 'jpull' }))} className="h-9 rounded-md border border-border bg-background px-2">
+              <option value="bar">Klasične</option><option value="gola">Gola profil</option><option value="jpull">J-Pull</option>
+            </select></label>}
+          {['straight', 'l'].includes(config.kind ?? 'straight') && <label className="flex items-center gap-2 px-4 py-1 text-xs"><input type="checkbox" checked={!!config.island} onChange={e => { const next = { ...config, island: e.target.checked }; setConfig(next); setRuns(prev => [...prev.filter(r => r.id !== 'O'), ...createLayout(next).filter(r => r.id === 'O')]); }} />Otok sa stolicama{config.island && !islandLength(config) ? ' (zid je prekratak)' : ''}</label>}
+          {kitchen && config.uppers && <label className="flex items-center gap-2 px-4 py-1 text-xs"><input type="checkbox" checked={!!config.upperSplit} onChange={e => setConfig(prev => ({ ...prev, upperSplit: e.target.checked }))} />Gornji elementi u dva reda (do plafona)</label>}
+          <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[62vh] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
               {palette && <KitchenScene presentation={renderOpen} movable={firstRun?.modules.map(m => m.id)} onReorder={(id, to) => setRuns(prev => prev.map((r, n) => {
             if (n) return r;

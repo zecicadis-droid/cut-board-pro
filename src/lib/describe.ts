@@ -1,3 +1,4 @@
+import { fitRun } from './kitchen';
 import type { FurnitureKind, FurnitureRun, KitchenModule } from './kitchen';
 
 // Cijena preuzimanja: kad se uvede naplata, ukljuciti i dodati provjeru na SERVERU.
@@ -25,7 +26,7 @@ export function withAppliances(run: FurnitureRun, want: { dishwasher?: boolean; 
   if (want.hood && hob) hob.upper = 'hood';
   const free = modules.find(m => m.style === 'doors' && m.width >= 450 && m.upper === 'doors');
   if (want.microwave && free) free.upper = 'microwave';
-  return { ...run, modules };
+  return fitRun({ ...run, modules });
 }
 
 // AI odgovor pretvara se u recenicu koju parseDescription sigurno razumije.
@@ -46,8 +47,8 @@ export function ergonomicRun(run: FurnitureRun): FurnitureRun {
   const before = take(460), after = take(380), prep = take(900);
   const rest: KitchenModule[] = [];
   while (free >= 300) { const w = free > 900 ? 600 : Math.min(free, 900); rest.push(m(w, 'doors')); free -= w; }
-  const list = [fridge && m(600, 'fridge', 'none'), before && m(before, 'doors'), m(800, 'sink'), prep && m(prep, 'drawers'), m(600, 'hob'), after && m(after, 'doors'), ...rest, oven && m(600, 'oven')];
-  return { ...run, modules: list.filter(Boolean) as KitchenModule[] };
+  const list = [fridge && m(600, 'fridge', 'none'), before && m(before, 'doors'), m(800, 'sink'), prep && m(prep, 'drawers'), m(600, 'hob', 'hood'), after && m(after, 'doors'), ...rest, oven && m(600, 'oven')];
+  return fitRun({ ...run, modules: list.filter(Boolean) as KitchenModule[] });
 }
 
 export function ergonomicWarnings(run?: FurnitureRun): string[] {

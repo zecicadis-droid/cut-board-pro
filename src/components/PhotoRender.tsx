@@ -15,10 +15,10 @@ function photoScene(source: Scene) {
     const plane = (mesh.geometry as { parameters?: { width?: number } }).parameters?.width === 30;
     if (plane) {
       const floor = Math.abs(mesh.rotation.x) > 1;
-      copy.material = new MeshStandardMaterial({ color: floor ? '#9a8772' : '#e9e5dd', roughness: floor ? 0.6 : 0.95 });
+      if (!floor) copy.material = new MeshStandardMaterial({ color: '#e9e5dd', roughness: 0.95 });
     }
     scene.add(copy);
-    if (!plane) furniture.expandByObject(copy);
+    if (!plane && !mesh.userData.room) furniture.expandByObject(copy);
   });
   const sky = new GradientEquirectTexture();
   sky.topColor.set('#ffffff'); sky.bottomColor.set('#8d8a85'); sky.update();

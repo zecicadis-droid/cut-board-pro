@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { validateLayout, type FurnitureRun, type KitchenConfig, type KitchenModule } from '@/lib/kitchen';
+import { fitRun, validateLayout, type FurnitureRun, type KitchenConfig, type KitchenModule } from '@/lib/kitchen';
 
 type Item = { id: string; tab: string; name: string; width?: number; patch: Partial<KitchenModule>; art: 'door' | 'doors' | 'drawers' | 'open' | 'sink' | 'oven' | 'hob' | 'tall' };
 const ITEMS: Item[] = [
@@ -15,6 +15,7 @@ const ITEMS: Item[] = [
   { id: 'gm', tab: 'Gornji', name: 'Mikrovalna', patch: { upper: 'microwave' }, art: 'oven' },
   { id: 'gv', tab: 'Gornji', name: 'Gornji s vratima', patch: { upper: 'doors' }, art: 'doors' },
   { id: 'go', tab: 'Gornji', name: 'Gornji otvoreni', patch: { upper: 'open' }, art: 'open' },
+  { id: 'gs', tab: 'Gornji', name: 'Staklena vitrina', patch: { upper: 'vitrine' }, art: 'doors' },
   { id: 'gn', tab: 'Gornji', name: 'Bez gornjeg', patch: { upper: 'none' }, art: 'door' },
   { id: 'f', tab: 'Visoki', name: 'Kolona za frižider', width: 600, patch: { style: 'fridge' }, art: 'tall' },
   { id: 'v', tab: 'Visoki', name: 'Visoka ostava', width: 600, patch: { style: 'tall' }, art: 'tall' },
@@ -38,11 +39,13 @@ export default function CatalogPanel({ config, runs, onChange, onError, children
     if (!run) return;
     const at = target < run.modules.length ? target : -1;
     if (!item.width && at < 0) return onError('Prvo izaberite element u polju „Mjesto“.');
-    const free = run.length - run.modules.reduce((s, m) => s + m.width, 0);
     const width = item.width ?? run.modules[at].width;
-    const room = free + (at >= 0 ? run.modules[at].width : 0);
-    if (width > room) return onError(`Nema mjesta: slobodno je ${Math.round(room)} mm, a element ima ${width} mm. Izaberite element za zamjenu.`);
-    const modules = at >= 0 ? run.modules.map((m, i) => (i === at ? { ...m, ...item.patch, width } : m)) : [...run.modules, { id: crypto.randomUUID(), width, ...item.patch }];
+    const id = at >= 0 ? run.modules[at].id : crypto.randomUUID();
+    const placed = at >= 0 ? run.modules.map((m, i) => (i === at ? { ...m, ...item.patch, width } : m)) : [...run.modules, { id, width, ...item.patch }];
+    // Ostali elementi se rastegnu ili suze da red ostane pun.
+    const fitted = fitRun({ ...run, modules: placed }, id);
+    const modules = fitted.modules;
+    if (modules.reduce((s, m) => s + m.width, 0) > run.length + 0.5) return onError(`Nema mjesta za ${width} mm. Zamijenite neki element umjesto dodavanja.`);
     const next = runs.map(r => (r.id === run.id ? { ...r, modules } : r));
     const invalid = validateLayout(config, next);
     if (invalid) return onError(invalid);

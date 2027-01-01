@@ -1,6 +1,7 @@
+import Room from '@/components/Room';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ThreeEvent, Canvas, useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Edges, Environment, Grid, Html, Lightformer, Line, OrbitControls } from '@react-three/drei';
+import { ContactShadows, Edges, Environment, Html, Lightformer, Line, OrbitControls } from '@react-three/drei';
 import PhotoRender from '@/components/PhotoRender';
 import { type Camera, type Scene, Vector3, type CanvasTexture, type Group, type Object3D } from 'three';
 import { boardBounds, type KitchenBoard, type Appliance } from '@/lib/kitchen';
@@ -70,9 +71,10 @@ function Panel({ board, palette, texture, material, doorsOpen, cutout, onToggle,
         [(board.size[0]-cutout.size[0])/2,board.size[1],cutout.size[2],-(board.size[0]+cutout.size[0])/4,0]
       ].map(([w,h,d,x,z],i)=><mesh key={i} position={[x/1000,0,z/1000]} castShadow receiveShadow><PanelSurface board={{...board,size:[w,h,d]}} map={texture} id={material.id} name={material.name}/></mesh>)}</group> : <mesh position-x={-offset} castShadow receiveShadow onPointerDown={onGrab} onClick={e => { e.stopPropagation(); if (e.delta < 6) onSelect(snap(e.eventObject, e.point, board.size)); }} onDoubleClick={e => { e.stopPropagation(); if (board.hinge || board.motion) { onToggle(); invalidate(); } }}>
         {xray ? <><boxGeometry args={board.size.map(v => v / 1000) as [number, number, number]} /><meshStandardMaterial color={selected ? '#f97316' : '#60a5fa'} transparent opacity={selected ? 0.55 : 0.12} depthWrite={false} /></> : <PanelSurface board={board} map={texture} id={material.id} name={material.name} />}
-        <Edges threshold={15} color={selected ? '#f97316' : xray ? '#93c5fd' : '#3f4555'} lineWidth={selected ? 3 : 1} />
+        <Edges threshold={15} color={selected ? '#f97316' : xray ? '#93c5fd' : '#8b8f99'} lineWidth={selected ? 3 : 0.7} />
       </mesh>}
-      {board.role === 'front' && (board.hinge || board.motion) && <mesh position={[board.hinge ? -offset-side*board.size[0]/2500 : 0,0,board.size[2]/2000+0.012]}><boxGeometry args={[board.motion==='drawer'?0.12:0.012,board.motion==='drawer'?0.012:0.12,0.018]}/><meshStandardMaterial color={palette.metal} metalness={0.9} roughness={0.25}/></mesh>}
+      {board.handle === 'jpull' && <mesh position={[-offset, board.size[1] / 2000 - 0.012, board.size[2] / 2000 + 0.001]}><boxGeometry args={[board.size[0] / 1000 - 0.004, 0.02, 0.003]} /><meshStandardMaterial color="#4a4d55" roughness={0.6} /></mesh>}
+      {board.role === 'front' && !board.handle && (board.hinge || board.motion) && <mesh position={[board.hinge ? -offset-side*board.size[0]/2500 : 0,0,board.size[2]/2000+0.012]}><boxGeometry args={[board.motion==='drawer'?0.12:0.012,board.motion==='drawer'?0.012:0.12,0.018]}/><meshStandardMaterial color={palette.metal} metalness={0.9} roughness={0.25}/></mesh>}
     </group>
   </group>;
 }
@@ -95,11 +97,17 @@ function Drawing({ moving, movable, onReorder, explode, dimensions, points, hidd
   const signaled = useRef(false);
   useEffect(() => {
     const [w, h, d] = bounds.size, far = Math.max(w, d) * 1.2 + 4;
-    const position: Record<View, [number, number, number]> = { iso: d > 1.2 ? [cx - far * 0.7, cy + 3.2, cz + far] : [cx + Math.max(w, d) * 0.65, cy + 2.5, cz + far], front: [cx, cy, cz + far], top: [cx, cy + far, cz + 0.001], left: [cx - far, cy, cz] };
-    camera.position.set(...position[view]);
+    const directions: Record<View, [number, number, number]> = { iso: boards.some(b => b.label.includes('slijepi')) ? [-0.55, 0.42, 0.72] : [0.38, 0.28, 0.88], front: [0, 0, 1], top: [0, 1, 0.0001], left: [-1, 0, 0] };
+    const out = new Vector3(...directions[view]).normalize();
+    camera.position.set(cx, cy, cz).addScaledVector(out, far);
     camera.lookAt(cx, cy, cz);
-    const fit: Record<View, [number, number]> = { iso: [w + d * 0.65, h + d * 0.5], front: [w, h], top: [w, d], left: [d, h] };
-    if ('zoom' in camera) { camera.zoom = Math.min(size.width / (fit[view][0] + 0.5), size.height / (fit[view][1] + 0.8)); camera.updateProjectionMatrix(); }
+    const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    let across = 0, tall = 0;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const corner = new Vector3((sx * w) / 2, (sy * h) / 2, (sz * d) / 2);
+      across = Math.max(across, Math.abs(corner.dot(right)) * 2); tall = Math.max(tall, Math.abs(corner.dot(up)) * 2);
+    }
+    if ('zoom' in camera) { camera.zoom = Math.min(size.width / (across + 0.35), size.height / (tall + 0.6)); camera.updateProjectionMatrix(); }
     invalidate();
   }, [camera, size.width, size.height, bounds, cx, cy, cz, view, reset, invalidate]);
   useFrame(() => {
@@ -108,7 +116,7 @@ function Drawing({ moving, movable, onReorder, explode, dimensions, points, hidd
     requestAnimationFrame(onReady);
   });
   return <>
-    <color attach="background" args={['#e9e7e2']} />
+    <color attach="background" args={['#e7eaee']} />
     <ambientLight intensity={0.5} />
     <hemisphereLight args={[palette.light, palette.floor, 0.8]} />
     <directionalLight position={[cx - 3, 7, cz + 5]} intensity={2} castShadow shadow-mapSize={mobile ? [512, 512] : [1024, 1024]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={0.012} shadow-bias={-0.0002} shadow-radius={4} />
@@ -123,14 +131,22 @@ function Drawing({ moving, movable, onReorder, explode, dimensions, points, hidd
         const map = board.role === 'body' ? bodyMap : board.role === 'front' ? frontMap : board.role === 'back' ? backMap : counterMap;
         return <Panel key={`${reset}-${board.id}`} board={board} palette={palette} material={material} texture={map} xray={xray} selected={board.id === selectedId} onSelect={point => onSelect(board, point)} onGrab={moving && movable?.includes(board.moduleId) ? e => { e.stopPropagation(); (e.target as Element).setPointerCapture(e.pointerId); setDrag({ id: board.moduleId, from: xAt(e), dx: 0 }); } : undefined} spread={(drag?.id === board.moduleId ? [drag.dx, 0, 0.05] : explode ? board.position.map((v, i) => (v / 1000 - bounds.center[i]) * 0.4) : [0, 0, 0]) as Point} doorsOpen={toggled[key] ? !doorsOpen : doorsOpen} onToggle={()=>setToggled(prev=>({...prev,[key]:!prev[key]}))} cutout={board.role==='counter' ? appliances.find(a=>a.id===board.moduleId && (a.type==='sink'||a.type==='hob')) : undefined} />;
       })}
+      {/* Gola profil stoji na korpusu i ne pomjera se s vratima. */}
+      {!explode && fronts && boards.filter(b => b.handle === 'gola' && !hidden.includes(b.id)).map(b => <group key={`gola-${b.id}`} position={b.position.map(v => v / 1000) as Point} rotation-y={b.rotation ?? 0}>
+        <mesh position={[0, b.size[1] / 2000 + 0.018, -0.012]}><boxGeometry args={[b.size[0] / 1000 + 0.003, 0.03, 0.016]} /><meshStandardMaterial color="#8d9299" metalness={0.85} roughness={0.35} /></mesh>
+      </group>)}
       {!explode && appliances.map(a=><FurnitureAppliances key={a.id} appliance={a} palette={palette}/>)}
     </group>
-    <mesh rotation-x={-Math.PI / 2} position={[0, -0.015, 0]} receiveShadow>
-      <planeGeometry args={[30, 30]} /><meshStandardMaterial color="#c9ae8b" roughness={0.8} />
-    </mesh>
-    <Grid position={[0, -0.012, 0]} args={[30, 30]} cellSize={0.1} cellColor="#b89c79" sectionSize={1} sectionColor="#a88b68" fadeDistance={40} />
+    <Room boards={boards} center={bounds.center} size={bounds.size} window={boards.some(b => b.role === 'counter') && !boards.some(b => b.label.includes('Ugao C'))} />
     <ContactShadows position={[cx, -0.008, cz]} scale={Math.max(bounds.size[0], bounds.size[2]) + 2} opacity={0.55} blur={2} far={1.5} frames={1} key={`${boards.length}-${bounds.size.join()}`} />
-    {view !== 'left' && view !== 'top' && <mesh position={[cx, 3, cz - bounds.size[2] / 2 - 0.25]} receiveShadow><planeGeometry args={[30, 6]} /><meshStandardMaterial color="#e4e1da" roughness={0.9} /></mesh>}
+    {/* Zid i zidna obloga iza svake radne ploce (samo prikaz, nije u krojnoj listi). */}
+    {boards.filter(b => b.role === 'counter' && !b.label.includes('otoka')).map(b => {
+      const turn = b.rotation ?? 0, [x, y, z] = b.position.map(v => v / 1000), half = b.size[2] / 2000, length = b.size[0] / 1000;
+      const bx = x - Math.sin(turn) * half, bz = z - Math.cos(turn) * half, splash = Math.max(0.1, 1.45 - y - 0.019);
+      return <group key={`wall-${b.id}`} position={[bx, 0, bz]} rotation-y={turn}>
+        <mesh position={[0, y + 0.019 + splash / 2, -0.004]} receiveShadow userData={{ room: true }}><planeGeometry args={[length, splash]} /><meshStandardMaterial color="#cfc9bd" roughness={0.3} /></mesh>
+      </group>;
+    })}
     {dimensions && !explode && (() => {
       const [w, h, d] = bounds.size, x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, z0 = cz - d / 2, z1 = cz + d / 2;
       return <>
@@ -172,7 +188,7 @@ export default function KitchenScene(props: Props) {
   useEffect(() => setPoints([]), [props.boards, props.doorsOpen, explode]);
   const selected = props.boards.find(b => b.id === picked);
   const total = useMemo(() => boardBounds(props.boards).size.map(v => Math.round(v * 1000)), [props.boards]);
-  const chip = (active = false) => `min-h-9 rounded-lg border px-3 text-xs font-medium ${active ? 'border-[#f97316] bg-[#f97316] text-black' : 'border-[#232735] bg-[#161922]/90 text-[#f8fafc] hover:border-[#f97316]'}`;
+  const chip = (active = false) => `min-h-8 rounded-lg border px-2 text-[11px] sm:min-h-9 sm:px-3 sm:text-xs font-medium ${active ? 'border-[#f97316] bg-[#f97316] text-black' : 'border-[#232735] bg-[#161922]/90 text-[#f8fafc] hover:border-[#f97316]'}`;
   const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void host.current?.requestFullscreen?.(); };
   return <div ref={host} className="relative h-full w-full bg-[#e9e7e2]">
     <Canvas onCreated={state => { three.current = state.get; }} orthographic shadows="soft" frameloop="demand" dpr={mobile ? 1 : [1, 1.5]} camera={{ position: [3, 2.8, 6], zoom: 110, near: 0.1, far: 100 }} gl={{ antialias: true, preserveDrawingBuffer: true }} onPointerMissed={() => setPicked(undefined)}>
@@ -196,7 +212,7 @@ export default function KitchenScene(props: Props) {
       {hidden.length > 0 && <button type="button" className={chip()} onClick={() => setHidden([])}>Prikaži sve ({hidden.length})</button>}
       </>}
     </div>
-    <div className="pointer-events-none absolute bottom-2 left-2 max-w-[70%] rounded-lg border border-[#232735] bg-[#161922]/90 px-3 py-2 text-xs text-[#f8fafc]" aria-live="polite">
+    <div data-info="" className={`pointer-events-none absolute bottom-2 left-2 max-w-[70%] ${selected || measuring ? '' : 'hidden sm:block'} rounded-lg border border-[#232735] bg-[#161922]/90 px-3 py-2 text-xs text-[#f8fafc]`} aria-live="polite">
       {measuring ? <>{points.length === 1 ? 'Kliknite drugu tačku.' : 'Kliknite dvije tačke. Uglovi i ivice se hvataju sami.'}</> : selected ? <><b className="text-[#f97316]">{selected.label}</b><br />{selected.length} × {selected.width} × {selected.thickness} mm (gotova mjera)</> : <>Ukupno: Š {total[0]} · V {total[1]} · D {total[2]} mm<br />Klik bira dio, dvoklik otvara frontu.</>}
     </div>
     {photo && <PhotoRender {...photo} onClose={() => setPhoto(undefined)} />}
