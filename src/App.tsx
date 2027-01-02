@@ -1,9 +1,8 @@
-import HomePage from './pages/HomePage';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useLocation, BrowserRouter, Routes, Route } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ProjectsPage from "./pages/ProjectsPage";
 import ProjectDetailPage from "./pages/ProjectDetailPage";
@@ -16,6 +15,9 @@ import ManualDrawingPage from "./pages/ManualDrawingPage";
 import AccountPage from "./pages/AccountPage";
 import { WorkshopCloudProvider } from "./contexts/WorkshopCloud";
 
+// Nova adresa (drugi izbor namjestaja) pokrece svjez planer.
+function Planner() { return <KitchenPlannerPage key={useLocation().search} />; }
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -27,7 +29,7 @@ const App = () => (
         <WorkshopCloudProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<Planner />} />
             <Route path="/index" element={<ProjectsPage />} />
             <Route path="/project/:id" element={<ProjectDetailPage />} />
             <Route path="/project/:id/settings" element={<ProjectSettingsPage />} />

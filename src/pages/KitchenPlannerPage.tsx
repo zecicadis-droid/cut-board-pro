@@ -1,6 +1,10 @@
+import TypeBar from '@/components/TypeBar';
+import { fullKitchen, type OvenPlace } from '@/lib/full-kitchen';
+import RoomControls from '@/components/RoomControls';
+import { roomOf } from '@/lib/room';
 import { islandLength } from '@/lib/kitchen';
 import { fitRun } from '@/lib/kitchen';
-import { withAppliances, CUTLIST_PAID, ergonomicRun, ergonomicWarnings, parseDescription } from '@/lib/describe';
+import { withAppliances, CUTLIST_PAID, ergonomicWarnings, parseDescription } from '@/lib/describe';
 import CatalogPanel from '@/components/CatalogPanel';
 import PlannerTables from '@/components/PlannerTables';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -51,7 +55,13 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
       body: demo ? 'h1145' : settings.defaultMaterial, bodyName: demo ? 'H1145 – Hrast Sonoma' : settings.defaultMaterialName, front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' };
     // Pocetne mjere iz izbora na pocetnoj (TV i kupatilski elementi).
     const preset = (key: string) => Number(searchParams.get(key)) || undefined;
-    if (!described) return { ...base, length: preset('l') ?? base.length, height: preset('h') ?? base.height, depth: preset('d') ?? base.depth };
+    if (!described) {
+      const next = { ...base, sideLength: preset('s') ?? base.sideLength, length: preset('l') ?? base.length, height: preset('h') ?? base.height, depth: preset('d') ?? base.depth };
+      const rw = preset('rw'), rd = preset('rd'), rh = preset('rh');
+      if (!rw || !rd) return next;
+      // Red ne moze biti duzi od zida na kojem stoji.
+      return { ...next, length: Math.min(next.length, rw), ceilingHeight: rh ?? next.ceilingHeight, room: { ...roomOf(next), width: rw, depth: rd, height: rh ?? 2600 } };
+    }
     return { ...base, length: described.length ?? base.length, sideLength: described.side ?? base.sideLength, upperSplit: described.split,
       ...(described.oak ? { front: 'h1145', frontName: 'H1145 – Hrast Sonoma' } : {}), ...(described.white ? { front: 'w1000-matt', frontName: 'W1000 Matt – Bijela mat' } : {}) };
   });
@@ -67,8 +77,8 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const [doorsOpen, setDoorsOpen] = useState(false);
   const [runs, setRuns] = useState<FurnitureRun[]>(() => {
     if (savedPlan) return savedPlan.runs;
-    const initial = createLayout(config);
-    if (searchParams.get('opis') && isKitchen(config.kind) && initial[0]) initial[0] = withAppliances(ergonomicRun(initial[0]), parseDescription(searchParams.get('opis')!));
+    const initial = fullKitchen(createLayout(config), config);
+    if (searchParams.get('opis') && isKitchen(config.kind) && initial[0]) initial[0] = withAppliances(initial[0], parseDescription(searchParams.get('opis')!));
     if (demo && !searchParams.get('opis') && initial[0]) initial[0].modules = initial[0].modules.map((m,i)=>({...m, style: (['drawers','sink','oven','hob','fridge'] as const)[i] ?? 'doors', upper: i===3 ? 'hood' : 'doors' }));
     return initial;
   });
@@ -101,6 +111,9 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   const kitchen = isKitchen(config.kind);
   const kind = config.kind ?? 'straight';
   const firstRun = runs[0];
+  // Premjestanje rerne i mikrovalne: visoka kolona ili donji elementi.
+  const [ovenPlace, setOvenPlace] = useState<OvenPlace>('tall');
+  const moveOvens = (place: OvenPlace) => { setOvenPlace(place); setRuns(prev => fullKitchen(prev, config, place)); };
   const filler = firstRun ? Math.round(firstRun.length - firstRun.modules.reduce((sum, m) => sum + m.width, 0)) : 0;
   const hardware = useMemo(() => estimateHardware(config,runs,settings.hardwarePrices),[config,runs,settings.hardwarePrices]);
   const area = parts.reduce((sum, p) => sum + p.length * p.width * p.quantity, 0) / 1e6;
@@ -122,7 +135,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
     if (kind === 'understairs' && (!Number.isInteger(minHeight) || minHeight < 300 || minHeight >= height || !Number.isInteger(sections) || sections < 1 || sections > 10)) { setError('Najmanja visina mora biti najmanje 300 mm i manja od najveće; sekcija može biti 1–10.'); return; }
     if (kind === 'ceiling' && (!Number.isInteger(doorCount) || doorCount < 2 || doorCount > 8)) { setError('Broj vrata mora biti od 2 do 8.'); return; }
     const next = { ...config, length, height, depth, sideLength, aisle, shelves, minHeight, sections, doorCount };
-    const layout = createLayout(next), invalid = validateLayout(next, layout);
+    const layout = fullKitchen(createLayout(next), next, ovenPlace), invalid = validateLayout(next, layout);
     if (invalid) { setError(invalid); return; }
     setError(''); setConfig(next); setRuns(layout); setDoorsOpen(false); setReset(value => value + 1);
   };
@@ -136,7 +149,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
     const next = { ...config, kind: nextKind, length, height, depth, minHeight: 900, sections: 4, doorCount: 4 };
     setConfig(next);
     setLengthInput(String(length)); setHeightInput(String(height)); setDepthInput(String(depth)); setMinHeightInput('900'); setSectionsInput('4'); setDoorCountInput('4');
-    setRuns(createLayout(next)); setDoorsOpen(false); setFronts(true); setError(''); setReset(v => v + 1);
+    setRuns(fullKitchen(createLayout(next), next, ovenPlace)); setDoorsOpen(false); setFronts(true); setError(''); setReset(v => v + 1);
   };
   // Nijedan put uredjivanja ne smije ostaviti prazninu u kuhinji.
   useEffect(() => {
@@ -170,12 +183,13 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
   return <div className="min-h-screen bg-background text-foreground">
     <header className="border-b border-border bg-card safe-top">
       <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
-        <Button variant="ghost" size="icon" aria-label="Nazad na projekte" onClick={() => navigate('/')}><ArrowLeft className="h-5 w-5" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Nazad na projekte" onClick={() => navigate('/projects')}><ArrowLeft className="h-5 w-5" /></Button>
         <img src="/icon-512.png" alt="" className="w-8 h-8 rounded-lg" />
         <div className="flex-1 min-w-0"><h1 className="text-xl font-bold">{demo ? 'CutMaster' : 'Namještaj u 3D'}</h1><p className="text-xs text-muted-foreground">{demo ? 'Primjer kuhinje' : 'Planiranje i krojna lista'}</p></div>
         <Button variant="outline" size="sm" onClick={save}><Save className="h-4 w-4 mr-2" />Spremi</Button>
       </div>
     </header>
+    <TypeBar config={config} />
     <main className="pb-10">
       <div className="grid lg:grid-cols-[260px_minmax(0,1fr)_300px] lg:h-[calc(100vh-76px)] border-b border-border">
         <CatalogPanel config={config} runs={runs} onError={m => toast.error(m)} onChange={next => { setRuns(next); setDoorsOpen(false); }}>
@@ -196,6 +210,9 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
               <Button variant="secondary" size="sm" title="AI render za ponudu" aria-label="AI render" onClick={() => setRenderOpen(true)}><Sparkles className="w-4 h-4 mr-1" />AI render</Button>
             </div>
           </div>
+          <RoomControls config={config} onChange={setConfig} />
+          {kitchen && <label className="flex items-center gap-2 px-4 py-1 text-xs">Rerna i mikrovalna
+            <select value={ovenPlace} onChange={e => moveOvens(e.target.value as OvenPlace)} className="h-9 rounded-md border border-border bg-background px-2"><option value="tall">U visokom elementu</option><option value="base">U donjim elementima</option></select></label>}
           {kitchen && <label className="flex items-center gap-2 px-4 py-1 text-xs">Ručke
             <select value={config.handle ?? 'bar'} onChange={e => setConfig(prev => ({ ...prev, handle: e.target.value as 'bar' | 'gola' | 'jpull' }))} className="h-9 rounded-md border border-border bg-background px-2">
               <option value="bar">Klasične</option><option value="gola">Gola profil</option><option value="jpull">J-Pull</option>
@@ -204,7 +221,12 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
           {kitchen && config.uppers && <label className="flex items-center gap-2 px-4 py-1 text-xs"><input type="checkbox" checked={!!config.upperSplit} onChange={e => setConfig(prev => ({ ...prev, upperSplit: e.target.checked }))} />Gornji elementi u dva reda (do plafona)</label>}
           <div ref={sceneRef} data-scene-ready={ready ? 'true' : undefined} className="relative h-[62vh] sm:h-[520px] lg:h-auto lg:flex-1 lg:min-h-[420px] min-w-0 touch-none" aria-label="3D nacrt namještaja" data-doors-open={doorsOpen} data-texture-resolution={window.matchMedia('(max-width: 767px)').matches ? 128 : 512}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Učitavanje 3D prikaza…</div>}>
-              {palette && <KitchenScene presentation={renderOpen} movable={firstRun?.modules.map(m => m.id)} onReorder={(id, to) => setRuns(prev => prev.map((r, n) => {
+              {palette && <KitchenScene room={roomOf(config)} onOpening={(kind, opening) => setConfig(prev => ({ ...prev, room: { ...roomOf(prev), [kind]: opening } }))} presentation={renderOpen} movable={firstRun?.modules.map(m => m.id)} onIsland={(dx, dz) => setRuns(prev => prev.map(r => {
+            if (r.id !== 'O') return r;
+            // Prolaz do reda A ostaje najmanje 900 mm.
+            const minZ = 2 * ((config.depth ?? 560) + 40) + 900;
+            return { ...r, position: [r.position[0] + dx, Math.max(minZ, r.position[1] + dz)] };
+          }))} onReorder={(id, to) => setRuns(prev => prev.map((r, n) => {
             if (n) return r;
             const modules = r.modules.filter(m => m.id !== id), moved = r.modules.find(m => m.id === id);
             if (moved) modules.splice(to, 0, moved);
@@ -245,7 +267,7 @@ export default function KitchenPlannerPage({ demo = false }: { demo?: boolean })
           </div></details>
         </aside>
       </div>
-      <FurnitureLayoutEditor config={config} runs={runs} onReset={() => { setRuns(createLayout(config)); setReset(v=>v+1); }} onChange={next => { const invalid = validateLayout(config,next); if (invalid) { toast.error(invalid); return; } setRuns(next); setDoorsOpen(false); setReset(v=>v+1); }} />
+      <FurnitureLayoutEditor config={config} runs={runs} onReset={() => { setRuns(fullKitchen(createLayout(config), config, ovenPlace)); setReset(v=>v+1); }} onChange={next => { const invalid = validateLayout(config,next); if (invalid) { toast.error(invalid); return; } setRuns(next); setDoorsOpen(false); setReset(v=>v+1); }} />
       {appliances.length > 0 && <section className="px-4 lg:px-6 py-4 border-b border-border"><h2 className="font-semibold mb-2">Uređaji i otvori</h2><ul className="text-sm text-muted-foreground space-y-1">{appliances.map(a=><li key={a.id}>{a.type==='sink'?'Sudoper':a.type==='hob'?'Ploča za kuhanje':a.type==='oven'?'Rerna':'Frižider'} · {a.size[0]} × {a.size[1]} × {a.size[2]} mm</li>)}</ul></section>}
       <div className="px-4 lg:px-6"><HardwareEstimate costs={hardware} onApply={save} /></div>
     </main>

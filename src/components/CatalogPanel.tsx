@@ -18,6 +18,7 @@ const ITEMS: Item[] = [
   { id: 'gs', tab: 'Gornji', name: 'Staklena vitrina', patch: { upper: 'vitrine' }, art: 'doors' },
   { id: 'gn', tab: 'Gornji', name: 'Bez gornjeg', patch: { upper: 'none' }, art: 'door' },
   { id: 'f', tab: 'Visoki', name: 'Kolona za frižider', width: 600, patch: { style: 'fridge' }, art: 'tall' },
+  { id: 'fs', tab: 'Visoki', name: 'Samostojeći frižider', width: 920, patch: { style: 'fridge', upper: 'none' }, art: 'tall' },
   { id: 'v', tab: 'Visoki', name: 'Visoka ostava', width: 600, patch: { style: 'tall' }, art: 'tall' },
 ];
 const PATHS: Record<Item['art'], string> = {

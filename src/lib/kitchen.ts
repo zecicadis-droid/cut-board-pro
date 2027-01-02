@@ -5,15 +5,15 @@ export const STANDARD_WIDTHS = [300, 400, 450, 500, 600, 800, 900, 1000];
 export const KITCHEN = { panel: 18, back: 3, baseHeight: 720, baseDepth: 560, legs: 150,
   upperHeight: 720, upperDepth: 320, upperBottom: 1450, counter: 38, gap: 2 };
 export type BoardRole = 'body' | 'front' | 'back' | 'counter';
-export type ModuleStyle = 'doors' | 'drawers' | 'sliding' | 'open' | 'sink' | 'oven' | 'hob' | 'fridge' | 'tall' | 'dishwasher';
-export const MODULE_NAMES: Record<ModuleStyle, string> = { dishwasher: 'Perilica', doors: 'Vrata', drawers: 'Ladice', sliding: 'Klizna vrata', open: 'Otvorene police', sink: 'Sudoper', oven: 'Ugradbena rerna', hob: 'Ploča za kuhanje', fridge: 'Frižider', tall: 'Visoki element' };
-export interface KitchenModule { id: string; width: number; style?: ModuleStyle; upper?: 'doors' | 'open' | 'none' | 'hood' | 'microwave' | 'vitrine'; drawers?: number; hinge?: 'auto' | 'left' | 'right'; upperHinge?: 'auto' | 'left' | 'right'; interior?: 'shelves' | 'hanging' | 'drawers' }
+export type ModuleStyle = 'doors' | 'drawers' | 'sliding' | 'open' | 'sink' | 'oven' | 'hob' | 'fridge' | 'tall' | 'dishwasher' | 'ovens';
+export const MODULE_NAMES: Record<ModuleStyle, string> = { dishwasher: 'Perilica', ovens: 'Rerna i mikrovalna', doors: 'Vrata', drawers: 'Ladice', sliding: 'Klizna vrata', open: 'Otvorene police', sink: 'Sudoper', oven: 'Ugradbena rerna', hob: 'Ploča za kuhanje', fridge: 'Frižider', tall: 'Visoki element' };
+export interface KitchenModule { id: string; width: number; style?: ModuleStyle; upper?: 'doors' | 'open' | 'none' | 'hood' | 'microwave' | 'vitrine'; drawers?: number; hinge?: 'auto' | 'left' | 'right'; upperHinge?: 'auto' | 'left' | 'right'; interior?: 'shelves' | 'hanging' | 'drawers'; cooktop?: boolean; microwave?: boolean }
 export interface FurnitureRun { id: string; length: number; position: [number, number]; rotation: number; modules: KitchenModule[] }
-export interface Appliance { id: string; type: 'sink' | 'oven' | 'hob' | 'fridge' | 'stool' | 'vitrine'; size: [number, number, number]; position: [number, number, number]; rotation: number }
+export interface Appliance { id: string; type: 'sink' | 'oven' | 'hob' | 'fridge' | 'stool' | 'vitrine' | 'hood'; size: [number, number, number]; position: [number, number, number]; rotation: number }
 export interface FurnitureDrawing { boards: KitchenBoard[]; appliances: Appliance[] }
 export type FurnitureKind = 'straight' | 'l' | 'u' | 'parallel' | 'closet' | 'wardrobe' | 'sideboard' | 'understairs' | 'ceiling';
 export const FURNITURE_NAMES: Record<FurnitureKind, string> = { straight: 'Ravna kuhinja', l: 'L kuhinja', u: 'U kuhinja', parallel: 'Paralelna kuhinja', closet: 'Plakar', wardrobe: 'Ormar', sideboard: 'Komoda', understairs: 'Ormar ispod stepeništa', ceiling: 'Ormar do plafona' };
-export interface KitchenConfig { length: number; uppers: boolean; body: string; bodyName: string; front: string; frontName: string; kind?: FurnitureKind; height?: number; depth?: number; sideLength?: number; aisle?: number; shelves?: number; ceilingHeight?: number; minHeight?: number; sections?: number; doorCount?: number; upperSplit?: boolean; handle?: Handle; island?: boolean }
+export interface KitchenConfig { length: number; uppers: boolean; body: string; bodyName: string; front: string; frontName: string; kind?: FurnitureKind; height?: number; depth?: number; sideLength?: number; aisle?: number; shelves?: number; ceilingHeight?: number; minHeight?: number; sections?: number; doorCount?: number; upperSplit?: boolean; handle?: Handle; island?: boolean; room?: import('./room').RoomSpec }
 export type Handle = 'bar' | 'gola' | 'jpull';
 export const GOLA_GAP = 35; // mjera profila: provjeriti kod dobavljaca
 export interface KitchenBoard {
@@ -121,19 +121,21 @@ export function sideStart(config: KitchenConfig) { return (config.depth ?? 560) 
 // Editable rows only include straight units; the shared corner units consume both arms.
 // Red mora biti popunjen do zida: visak ili manjak preuzima jedan prilagodljiv element (bilo koje sirine).
 const FLEX = ['doors', 'drawers', 'open', 'sink'];
+// Element s uredjajem zadrzava sirinu.
 export function fitRun(run: FurnitureRun, keepId?: string): FurnitureRun {
   let diff = run.length - run.modules.reduce((s, m) => s + m.width, 0);
   if (Math.abs(diff) < 0.5) return run;
   const modules = run.modules.map(m => ({ ...m }));
-  const flex = modules.filter(m => m.id !== keepId && FLEX.includes(m.style ?? 'doors'))
+  const flex = modules.filter(m => m.id !== keepId && !m.microwave && FLEX.includes(m.style ?? 'doors'))
     .sort((a, b) => FLEX.indexOf(a.style ?? 'doors') - FLEX.indexOf(b.style ?? 'doors'));
   if (diff > 0) {
-    const target = flex[0];
-    if (target && target.width + diff <= 1200) target.width += diff;
-    else if (diff >= 300) {
+    // Najvise 1000 mm po elementu: prvo jedan, ostatak sljedeci, a veliki visak dobija novi element.
+    const roomy = flex.reduce((sum, m) => sum + Math.max(0, 1000 - m.width), 0);
+    if (diff >= 300 && (!flex[0] || flex[0].width + diff > 1000)) {
       for (let n = Math.ceil(diff / 900), i = 0; i < n; i++) modules.push({ id: `${run.id}-fill-${modules.length}`, width: diff / n, style: 'doors', upper: 'doors', drawers: 3, interior: 'shelves' });
-    } else if (target) target.width += diff;
-    else return run;
+    } else if (roomy >= diff - 0.5) {
+      for (const m of flex) { const give = Math.min(diff, Math.max(0, 1000 - m.width)); m.width += give; diff -= give; }
+    } else return run;
   } else {
     for (const m of flex) {
       const take = Math.min(-diff, Math.max(0, m.width - (m.style === 'sink' ? 600 : 300)));
@@ -195,7 +197,7 @@ export function validateLayout(config: KitchenConfig, runs: FurnitureRun[]): str
       if (['sink', 'oven', 'hob', 'fridge'].includes(m.style ?? '') && (!isKitchen(config.kind) || m.width < 600)) return 'Uređaji zahtijevaju kuhinjski element širine najmanje 600 mm.';
       if (m.style === 'oven' && (config.height ?? 720) < 720) return 'Rerna s otvorom 600 mm traži korpus visine najmanje 720 mm.';
       if (m.style === 'tall' && !isKitchen(config.kind)) return 'Visoki kuhinjski elementi dostupni su u kuhinjama.';
-      if (['tall', 'fridge'].includes(m.style ?? '') && ((config.ceilingHeight ?? 2600) < 2200 || (config.ceilingHeight ?? 2600) > 2800)) return 'Visina plafona mora biti od 2200 do 2800 mm.';
+      if (['tall', 'fridge', 'ovens'].includes(m.style ?? '') && ((config.ceilingHeight ?? 2600) < 2200 || (config.ceilingHeight ?? 2600) > 2800)) return 'Visina plafona mora biti od 2200 do 2800 mm.';
       if (m.style === 'sliding' && m.width < 600) return 'Klizna vrata zahtijevaju element širine najmanje 600 mm.';
       if (m.style === 'drawers' && (!Number.isInteger(m.drawers ?? 3) || (m.drawers ?? 3) < 2 || (m.drawers ?? 3) > 6 || ((config.kind === 'understairs' ? (config.minHeight ?? 900) - 4 : config.height ?? 720) / (m.drawers ?? 3)) < 100)) return 'Ladice zahtijevaju 2–6 redova s najmanje 100 mm po redu.';
     }
@@ -232,20 +234,36 @@ export function drawFurniture(config: KitchenConfig, runs: FurnitureRun[]): Furn
     run.modules.forEach((m, index) => {
       const w = m.width, style = m.style ?? 'doors';
       const build = (upper: boolean, part?: { h: number; d: number; y: number; tag: string }) => {
-        if (upper && (m.upper === 'none' || style === 'fridge' || style === 'tall')) return;
+        if (upper && (m.upper === 'none' || style === 'fridge' || style === 'tall' || style === 'ovens')) return;
         const h = part ? part.h : upper ? 720 : ['fridge', 'tall'].includes(style) ? (config.ceilingHeight ?? 2600) - base : height, d = part ? part.d : upper ? 320 : depth, y = part ? part.y : upper ? 1450 : base;
         const name = `${upper ? 'G' : 'D'}${index + 1}${part?.tag ?? ''}`;
         if (upper && m.upper === 'vitrine') appliance(run, m, 'vitrine', [w - 4, h - 4, 20], [offset + w / 2, y + h / 2, d + 10]);
         const kind = upper ? m.upper === 'open' || m.upper === 'vitrine' || m.upper === 'microwave' ? 'open' : 'doors' : style;
         const panel = (label: string, role: BoardRole, size: KitchenBoard['size'], pos: KitchenBoard['position'], extra: Partial<KitchenBoard> = {}) => add(run, m.id, `${name} · ${label}`, role, size, pos, extra);
+        if (!upper && style === 'ovens') {
+          // Visoka kolona: ladica-prostor, rerna na radnoj visini, mikrovalna iznad, pa vrata do vrha.
+          const th = (config.ceilingHeight ?? 2600) - base, cx = offset + w / 2;
+          for (const x of [t / 2, w - t / 2]) panel('bočna stranica', 'body', [t, th, d], [offset + x, y + th / 2, d / 2]);
+          for (const [label, at] of [['dno', t / 2], ['polica rerne', 600 - t / 2], ['polica mikrovalne', 1200 - t / 2], ['pregrada', 1590 - t / 2], ['strop', th - t / 2]] as const) panel(label, 'body', [w - 2 * t, t, d], [cx, y + at, d / 2]);
+          panel('leđa HDF 3 mm', 'back', [w, th, 3], [cx, y + th / 2, -1.5]);
+          panel('fronta donja', 'front', [w - 4, 596, t], [cx, y + 300, d + t / 2], { hinge: 'left' });
+          if (th - 1592 > 150) panel('fronta gornja', 'front', [w - 4, th - 1594, t], [cx, y + 1592 + (th - 1594) / 2, d + t / 2], { hinge: 'left' });
+          appliance(run, m, 'oven', [Math.min(w - 40, 595), 595, d - 30], [cx, y + 898, d / 2 + 15]);
+          appliance(run, m, 'oven', [Math.min(w - 40, 595), 380, 320], [cx, y + 1392, d - 145]);
+          return;
+        }
+        if (!upper && m.cooktop) appliance(run, m, 'hob', [Math.min(w - 40, 560), 12, Math.min(depth - 80, 490)], [offset + w / 2, base + height + 38, depth / 2 + 10]);
+        if (!upper && m.microwave) appliance(run, m, 'oven', [Math.min(w - 50, 500), 300, 320], [offset + w / 2, y + height / 2, d - 150]);
         // Ugradbena perilica nema korpus: samo dekorativna fronta.
+        // Samostojeci side-by-side frizider: bez korpusa i sokle.
+        if (!upper && style === 'fridge' && w >= 900) { appliance(run, m, 'fridge', [Math.min(w - 7, 913), 1808, 700], [offset + w / 2, 904, 360]); return; }
         if (!upper && style === 'dishwasher') { panel('fronta perilice', 'front', [w - 4, h - 4, t], [offset + w / 2, y + h / 2, d + t / 2]); return; }
         if (upper && m.upper === 'microwave') appliance(run, m, 'oven', [Math.min(w - 50, 500), 300, 300], [offset + w / 2, y + 180, d / 2 + 15]);
-        if (upper && m.upper === 'hood' && part?.tag !== 'b') appliance(run, m, 'hob', [w - 40, 40, 280], [offset + w / 2, y - 22, d / 2]);
+        if (upper && m.upper === 'hood' && part?.tag !== 'b') appliance(run, m, 'hood', [w, 50, 300], [offset + w / 2, y - 22, d / 2]);
         for (const x of [offset + t / 2, offset + w - t / 2]) panel('bočna stranica', 'body', [t, h, d], [x, y + h / 2, d / 2]);
         panel('dno', 'body', [w - 2 * t, t, d], [offset + w / 2, y + t / 2, d / 2]);
         if (upper || !kitchen || ['fridge', 'tall'].includes(style)) panel('strop', 'body', [w - 2 * t, t, d], [offset + w / 2, y + h - t / 2, d / 2]);
-        else for (const z of [50, d - 50]) panel('vezna letva', 'body', [w - 2 * t, t, 100], [offset + w / 2, y + h - t / 2, z]);
+        else for (const z of [50, d - 50]) panel('vezna letva', 'body', style === 'sink' ? [w - 2 * t, 80, t] : [w - 2 * t, t, 100], [offset + w / 2, y + h - t / 2, z]);
         if (!['sink', 'oven', 'fridge', 'drawers'].includes(kind)) {
           const shelves = kind === 'tall' ? 4 : upper || kitchen ? 1 : config.shelves ?? 3;
           for (let s = 1; s <= shelves; s++) panel('polica', 'body', [w - 2 * t, t, d - 20], [offset + w / 2, y + t + (h - 2 * t) * s / (shelves + 1), d / 2]);
@@ -294,13 +312,13 @@ export function drawFurniture(config: KitchenConfig, runs: FurnitureRun[]): Furn
         else if (m.upper === 'hood') build(true, { h: 480, d: 320, y: 1690, tag: '' });
         else build(true);
       }
-      if (kitchen && !['fridge', 'tall'].includes(style)) {
+      if (kitchen && !['fridge', 'tall', 'ovens'].includes(style)) {
         const cuts = style === 'sink' || style === 'hob';
         top(run.id, offset, offset + w, cuts ? `otvor za ${MODULE_NAMES[style]} (D${index + 1}) prema šablonu` : '');
-        if (cuts) appliance(run, m, style as 'sink' | 'hob', [Math.min(w - 80, 520), style === 'sink' ? 200 : 12, Math.min(depth - 80, 460)], [offset + w / 2, base + height + 38, depth / 2 + 10]);
+        if (cuts) appliance(run, m, style as 'sink' | 'hob', [Math.min(w - 80, 520), style === 'sink' ? 200 : 12, Math.min(depth - 80, style === 'sink' ? 420 : 460)], [offset + w / 2, base + height + 38, depth / 2 + 10]);
         add(run, m.id, `D${index + 1} · sokla`, 'front', [w, base - 10, t], [offset + w / 2, (base - 10) / 2, depth - 60]);
       }
-      if (kitchen && ['fridge', 'tall'].includes(style)) add(run, m.id, `D${index + 1} · sokla`, 'front', [w, base - 10, t], [offset + w / 2, (base - 10) / 2, depth - 60]);
+      if (kitchen && ['fridge', 'tall', 'ovens'].includes(style) && !(style === 'fridge' && w >= 900)) add(run, m.id, `D${index + 1} · sokla`, 'front', [w, base - 10, t], [offset + w / 2, (base - 10) / 2, depth - 60]);
       offset += w;
     });
     const filler = run.length - offset;

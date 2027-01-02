@@ -12,10 +12,8 @@ function photoScene(source: Scene) {
     if (!mesh.isMesh || !material?.isMeshStandardMaterial) return;
     const copy = new Mesh(mesh.geometry, mesh.material);
     mesh.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
-    const plane = (mesh.geometry as { parameters?: { width?: number } }).parameters?.width === 30;
+    const plane = !!mesh.userData.floor;
     if (plane) {
-      const floor = Math.abs(mesh.rotation.x) > 1;
-      if (!floor) copy.material = new MeshStandardMaterial({ color: '#e9e5dd', roughness: 0.95 });
     }
     scene.add(copy);
     if (!plane && !mesh.userData.room) furniture.expandByObject(copy);

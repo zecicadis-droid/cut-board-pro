@@ -1,3 +1,4 @@
+import ApplianceModel from '@/components/ApplianceModel';
 import { useMemo } from 'react';
 import { RoundedBox } from '@react-three/drei';
 import { CatmullRomCurve3, Vector3 } from 'three';
@@ -9,7 +10,15 @@ export default function FurnitureAppliances({ appliance, palette }: { appliance:
   const [w, h, d] = appliance.size.map(v => v / 1000);
   const faucet = useMemo(() => new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(0, 0.26, 0), new Vector3(0, 0.34, 0.06), new Vector3(0, 0.32, 0.15), new Vector3(0, 0.24, 0.17)]), []);
   return <group position={appliance.position.map(v => v / 1000) as [number, number, number]} rotation-y={appliance.rotation}>
-    {appliance.type === 'stool' ? <>
+    {appliance.type === 'hob' ? <>
+      {/* Crno staklo sa svijetlim krugovima, da se ploca vidi i na tamnoj radnoj ploci. */}
+      <mesh position-y={0.004}><boxGeometry args={[w, 0.008, d]} /><meshStandardMaterial color="#0a0b0d" metalness={0.5} roughness={0.08} /></mesh>
+      {[-1, 1].flatMap(x => [-1, 1].map(z => <mesh key={`${x}${z}`} rotation-x={-Math.PI / 2} position={[x * w * 0.24, 0.0095, z * d * 0.22]}><ringGeometry args={[0.072, 0.078, 40]} /><meshBasicMaterial color="#c9ced6" /></mesh>))}
+    </>
+    : appliance.type === 'oven' && h > 0.25 ? <ApplianceModel name="oven" size={[w, h, d]} />
+    : appliance.type === 'hood' ? <ApplianceModel name="hood" size={[w, h, d]} />
+    : appliance.type === 'fridge' && w > 0.8 ? <ApplianceModel name="fridge" size={[w, h, d]} />
+    : appliance.type === 'stool' ? <>
       <RoundedBox args={[w, 0.07, d]} radius={0.03} position-y={h / 2 - 0.035} castShadow><meshStandardMaterial color="#9b8273" roughness={0.9} /></RoundedBox>
       <RoundedBox args={[w, 0.24, 0.05]} radius={0.02} position={[0, h / 2 + 0.11, -d / 2 + 0.03]} castShadow><meshStandardMaterial color="#9b8273" roughness={0.9} /></RoundedBox>
       {[-1, 1].flatMap(x => [-1, 1].map(z => <mesh key={`${x}${z}`} position={[x * (w / 2 - 0.04), -0.035, z * (d / 2 - 0.04)]} castShadow><cylinderGeometry args={[0.014, 0.012, h - 0.07, 10]} /><meshStandardMaterial color="#1d1f23" metalness={0.6} roughness={0.4} /></mesh>))}
@@ -26,13 +35,10 @@ export default function FurnitureAppliances({ appliance, palette }: { appliance:
         <mesh position={[sign * (w / 2 - 0.025), -h / 2, 0]}><boxGeometry args={[0.016, h, d - 0.03]} /><meshStandardMaterial color={palette.metal} metalness={0.9} roughness={0.28} /></mesh>
         <mesh position={[0, -h / 2, sign * (d / 2 - 0.025)]}><boxGeometry args={[w - 0.04, h, 0.016]} /><meshStandardMaterial color={palette.metal} metalness={0.9} roughness={0.28} /></mesh>
       </group>)}
-      <mesh position={[0, 0.01, -d / 2 + 0.02]} rotation-y={Math.PI}><tubeGeometry args={[faucet, 16, 0.012, 8, false]} /><meshStandardMaterial color={palette.metal} metalness={1} roughness={0.15} /></mesh>
+      <mesh position={[0, 0.01, -d / 2 + 0.02]}><tubeGeometry args={[faucet, 16, 0.012, 8, false]} /><meshStandardMaterial color={palette.metal} metalness={1} roughness={0.15} /></mesh>
       <mesh position={[0, 0.03, -d / 2 + 0.02]} castShadow><cylinderGeometry args={[0.022, 0.026, 0.06, 20]} /><meshStandardMaterial color={palette.metal} metalness={1} roughness={0.18} /></mesh>
       <mesh position={[0.04, 0.065, -d / 2 + 0.02]} rotation-z={1.2}><cylinderGeometry args={[0.006, 0.006, 0.08, 12]} /><meshStandardMaterial color={palette.metal} metalness={1} roughness={0.18} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, -h + 0.024, 0]}><circleGeometry args={[0.024, 16]} /><meshStandardMaterial color={palette.glass} /></mesh>
-    </> : appliance.type === 'hob' ? <>
-      <RoundedBox args={[w, 0.012, d]} radius={0.006} smoothness={2} position-y={0.006}><meshPhysicalMaterial color={palette.glass} metalness={0.25} roughness={0.08} clearcoat={1} /></RoundedBox>
-      {[-1,1].flatMap(x => [-1,1].map(z => <mesh key={`${x}-${z}`} position={[x*w*0.23,0.013,z*d*0.23]} rotation-x={-Math.PI/2}><ringGeometry args={[0.062,0.065,32]} /><meshStandardMaterial color={palette.metal} roughness={0.4}/></mesh>))}
     </> : appliance.type === 'oven' ? <>
       <RoundedBox args={[w, h, d]} radius={0.005} smoothness={2} castShadow><meshStandardMaterial color={palette.metal} metalness={0.7} roughness={0.35} /></RoundedBox>
       <RoundedBox args={[w - 0.03, h - 0.12, 0.012]} radius={0.005} smoothness={2} position={[0,-0.045,d/2+0.009]}><meshPhysicalMaterial color={palette.glass} roughness={0.1} metalness={0.15} clearcoat={1} /></RoundedBox>

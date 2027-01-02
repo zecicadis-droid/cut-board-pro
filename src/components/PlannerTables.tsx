@@ -1,9 +1,10 @@
+import CuttingCenters from '@/components/CuttingCenters';
 import { useState, type ReactNode } from 'react';
 import type { AdditionalCost, Part } from '@/types';
 import { calculateNesting } from '@/lib/nesting';
 import type { ProjectSettings } from '@/types';
 
-const TABS = ['Krojna lista', 'Materijali', 'Okov', 'Optimizacija', 'Upozorenja'] as const;
+const TABS = ['Krojna lista', 'Materijali', 'Okov', 'Optimizacija', 'Rezni centri', 'Upozorenja'] as const;
 
 export default function PlannerTables({ parts, hardware, settings, warnings, actions }: { parts: Part[]; hardware: AdditionalCost[]; settings: ProjectSettings; warnings: string[]; actions: ReactNode }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Krojna lista');
@@ -31,6 +32,7 @@ export default function PlannerTables({ parts, hardware, settings, warnings, act
         <p className="font-medium">Ploča ukupno: {nesting.totalSheets}{nesting.unplaced.length ? ` · ne staje: ${nesting.unplaced.length}` : ''}</p>
         <div className="flex flex-wrap gap-3">{nesting.sheets.map((s, i) => <figure key={i} className="w-56"><svg viewBox={`0 0 ${s.sheetLength} ${s.sheetWidth}`} className="w-full border border-border bg-background">{s.pieces.map((p, j) => <rect key={j} x={p.x} y={p.y} width={p.rotated ? p.part.width : p.part.length} height={p.rotated ? p.part.length : p.part.width} fill="#d9b98c" stroke="#6b4f2a" strokeWidth="8" />)}</svg><figcaption className="text-muted-foreground">{s.pieces[0]?.part.materialName} · {s.sheetLength} × {s.sheetWidth}</figcaption></figure>)}</div>
       </div>}
+      {tab === 'Rezni centri' && <CuttingCenters parts={parts} settings={settings} />}
       {tab === 'Upozorenja' && <ul className="p-3">{warnings.length ? warnings.map(w => <li key={w} className="py-1">{w}</li>) : <li>Nema upozorenja. Mjere ipak provjerite prije rezanja.</li>}</ul>}
     </div>}
   </section>;
